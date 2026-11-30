@@ -62,6 +62,7 @@ namespace ParaDesk.Ui
             None,
             FinalizingRecording,
             ClosingSurface,
+            ClosingDesktop,
             Done,
         }
 
@@ -88,6 +89,7 @@ namespace ParaDesk.Ui
 
         private ExitPhase _exitPhase = ExitPhase.None;
         private bool _exitConfirming;
+        private bool _closeDesktopOnExit;
         private bool _restartPending;
         private WinTimer _exitTimeout;
 
@@ -857,6 +859,7 @@ namespace ParaDesk.Ui
 
         public void CloseDesktop(bool confirm)
         {
+            if (IsExiting) return;
             if (confirm && _settings.ConfirmBeforeClose && SystemStatus.HasChildSession())
             {
                 var r = MessageBox.Show(
@@ -869,10 +872,10 @@ namespace ParaDesk.Ui
             CloseDesktopCore(null);
         }
 
-        private void CloseDesktopCore(Action<bool> done)
+        private void CloseDesktopCore(Action<bool> done, bool closeSurface = true)
         {
             CancelReattach();
-            if (DesktopAttached)
+            if (closeSurface && DesktopAttached)
             {
                 _intentionalClose = _surface;
                 _surface.Close();
@@ -1000,7 +1003,7 @@ namespace ParaDesk.Ui
             RefreshTray();
 
             // 退出流程正等着这一刻
-            if (_exitPhase == ExitPhase.ClosingSurface) { CompleteExit(); return; }
+            if (_exitPhase == ExitPhase.ClosingSurface) { FinishExitAfterSurface(); return; }
             if (_exitPhase != ExitPhase.None) return;
 
             bool userSide = e.UserInitiated || intentional;
@@ -2685,19 +2688,20 @@ namespace ParaDesk.Ui
                     if (rr != DialogResult.Yes) return;
                 }
 
-                if (DesktopAttached)
+                if (_settings.ConfirmBeforeClose && (DesktopAttached || SystemStatus.HasChildSession()))
                 {
-                    var r = MessageBox.Show(
-                        string.Format(L.T("分身桌面正在运行。退出 {0} 只会收起画面，"), AppInfo.ProductName) + "\r\n" +
-                        L.T("桌面里的程序会继续在后台运行。") + "\r\n\r\n" + L.T("确定退出吗？"),
-                        AppInfo.ProductName, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-                    if (r != DialogResult.Yes) return;
+                    var result = MessageBox.Show(
+                        L.T("关闭桌面会结束分身桌面里正在运行的所有程序（相当于注销登录）。") + "\r\n\r\n" +
+                        L.T("确定退出吗？"),
+                        AppInfo.ProductName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                    if (result != DialogResult.Yes) return;
                 }
             }
             finally { _exitConfirming = false; }
 
             if (_exitPhase != ExitPhase.None) return;
             Log.Info("用户退出程序");
+            _closeDesktopOnExit = true;
             BeginExit();
         }
 
@@ -2793,25 +2797,54 @@ namespace ParaDesk.Ui
 
             if (!DesktopAttached)
             {
-                CompleteExit();
+                FinishExitAfterSurface();
                 return;
             }
 
             _exitPhase = ExitPhase.ClosingSurface;
             // Close() 会被 DesktopSurface 主动取消并转为异步断开，
             // 这里不能立刻 ExitThread，否则消息循环先死、mstscax 被强拆。
-            // 等 Closed2 回来（CompleteExit），并留超时兜底防止永远等下去。
+            // 等 Closed2 回来，并留超时兜底防止永远等下去。
             StartExitTimeout(SurfaceCloseTimeoutMs, delegate
             {
-                Log.Warn("等待桌面关闭超时，强制退出");
-                CompleteExit();
+                Log.Warn("等待画面断开超时，继续退出流程");
+                FinishExitAfterSurface();
             });
 
             _intentionalClose = _surface;
             _surface.Close();
 
             // 若 Close 未被取消（本就已断开），Closed2 可能已同步走完
-            if (!DesktopAttached) CompleteExit();
+            if (!DesktopAttached && _exitPhase == ExitPhase.ClosingSurface)
+                FinishExitAfterSurface();
+        }
+
+        private void FinishExitAfterSurface()
+        {
+            if (!_closeDesktopOnExit)
+            {
+                CompleteExit();
+                return;
+            }
+
+            StopExitTimeout();
+            _exitPhase = ExitPhase.ClosingDesktop;
+            Log.Info("托盘退出：等待分身桌面注销");
+            CloseDesktopCore(delegate(bool ok)
+            {
+                _closeDesktopOnExit = false;
+                if (ok && !SystemStatus.HasChildSession())
+                {
+                    CompleteExit();
+                    return;
+                }
+
+                _exitPhase = ExitPhase.None;
+                Log.Warn("分身桌面注销未确认，取消退出");
+                if (ok)
+                    _tray.Notify(AppInfo.ProductName, L.T("关闭桌面失败，详见日志。"), ToolTipIcon.Warning);
+                RefreshTray();
+            }, closeSurface: false);
         }
 
         private void StartExitTimeout(int ms, Action onTimeout)

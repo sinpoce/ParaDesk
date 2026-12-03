@@ -90,6 +90,7 @@ namespace ParaDesk.Ui
         private ExitPhase _exitPhase = ExitPhase.None;
         private bool _exitConfirming;
         private bool _closeDesktopOnExit;
+        private int _desktopExitAttempt;
         private bool _restartPending;
         private WinTimer _exitTimeout;
 
@@ -2819,8 +2820,31 @@ namespace ParaDesk.Ui
                 FinishExitAfterSurface();
         }
 
+        // WTSLogoffSession(..., true) 成功返回时系统已完成注销。
+        // 不再立刻用 WTSGetChildSessionId 二次判断，以免状态更新滞后时误取消退出。
+        internal static bool ShouldHandleLogoffCallback(int attempt, int currentAttempt, bool closingDesktop)
+        {
+            return closingDesktop && attempt == currentAttempt;
+        }
+
+        private void CancelExitAfterLogoffFailure(string reason, bool notifyTimeout)
+        {
+            if (_exitPhase != ExitPhase.ClosingDesktop) return;
+            StopExitTimeout();
+            _closeDesktopOnExit = false;
+            _desktopExitAttempt++; // 让超时后迟到的工作线程回调失效
+            _exitPhase = ExitPhase.None;
+            Log.Warn(reason);
+            if (notifyTimeout)
+                _tray.Notify(AppInfo.ProductName,
+                    L.T("关闭桌面超时，系统注销可能仍在进行。请查看日志。"), ToolTipIcon.Warning);
+            UpdateShutdownBlock();
+            RefreshTray();
+        }
+
         private void FinishExitAfterSurface()
         {
+            if (_exitPhase == ExitPhase.ClosingDesktop || _exitPhase == ExitPhase.Done) return;
             if (!_closeDesktopOnExit)
             {
                 CompleteExit();
@@ -2829,21 +2853,37 @@ namespace ParaDesk.Ui
 
             StopExitTimeout();
             _exitPhase = ExitPhase.ClosingDesktop;
+            int attempt = ++_desktopExitAttempt;
             Log.Info("托盘退出：等待分身桌面注销");
+
+            // 同步注销会在后台线程等待；设上限，避免系统一直卡住时托盘永远无法退出。
+            // 超时只能放弃本次应用退出，不能中断 Windows 正在执行的注销。
+            StartExitTimeout(CloseWaitTimeoutMs, delegate
+            {
+                if (!ShouldHandleLogoffCallback(attempt, _desktopExitAttempt,
+                    _exitPhase == ExitPhase.ClosingDesktop)) return;
+                CancelExitAfterLogoffFailure("等待分身桌面注销超时，取消程序退出", true);
+            });
+
             CloseDesktopCore(delegate(bool ok)
             {
+                if (!ShouldHandleLogoffCallback(attempt, _desktopExitAttempt,
+                    _exitPhase == ExitPhase.ClosingDesktop))
+                {
+                    Log.Debug("忽略已取消退出流程的注销结果");
+                    return;
+                }
+
+                StopExitTimeout();
                 _closeDesktopOnExit = false;
-                if (ok && !SystemStatus.HasChildSession())
+                if (ok)
                 {
                     CompleteExit();
                     return;
                 }
 
-                _exitPhase = ExitPhase.None;
-                Log.Warn("分身桌面注销未确认，取消退出");
-                if (ok)
-                    _tray.Notify(AppInfo.ProductName, L.T("关闭桌面失败，详见日志。"), ToolTipIcon.Warning);
-                RefreshTray();
+                // CloseDesktopCore 已就注销失败向用户发送通知。
+                CancelExitAfterLogoffFailure("分身桌面注销失败，取消程序退出", false);
             }, closeSurface: false);
         }
 

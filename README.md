@@ -161,7 +161,7 @@ Requires .NET SDK 8.0 / 需要 .NET SDK 8.0：
 ```powershell
 dotnet build src/ParaDesk.App/ParaDesk.App.csproj -c Release
 .\selftest.ps1 -Release
-.\publish.ps1 -Version 1.2.0 -SelfTest
+.\publish.ps1 -Version 1.2.1 -SelfTest
 ```
 
 The installer requires Inno Setup 6.3+. / 安装包需要 Inno Setup 6.3+。

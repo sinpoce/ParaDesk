@@ -18,7 +18,7 @@ $paraDeskExe = (Resolve-Path '.\ParaDesk.exe').Path
 & $paraDeskExe --status --json | Out-String
 ```
 
-Pipe or capture output in PowerShell so the GUI executable completes before inspecting its result. Follow the installed version's `--help`; the commands below describe ParaDesk 1.2.0. Use `desktopState`, `attached`, `childSessionExists`, and `childSessionId` from the current status instead of assuming a session ID.
+Pipe or capture output in PowerShell so the GUI executable completes before inspecting its result. Follow the installed version's `--help`; the commands below describe ParaDesk 1.2.1. Use `desktopState`, `attached`, `childSessionExists`, and `childSessionId` from the current status instead of assuming a session ID.
 
 ## Session lifecycle
 

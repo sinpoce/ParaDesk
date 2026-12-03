@@ -35,6 +35,7 @@ namespace ParaDesk.Diagnostics
             Group("RDP 保存账户身份保留", TestRdpCredentialName);
             Group("AppSettings 方案挑选（偏好方案回切）", TestProfilePick);
             Group("EnvironmentReport 判据一致", TestEnvironmentReport);
+            Group("托盘退出注销回调幂等性", TestDesktopExitCallbacks);
             Group("1.2.0 状态与保存回归", TestOptimization120);
             Group("热键规范化", TestHotkeyNormalize);
             Group("RunKeyStore 启动项解析", TestRunKey);
@@ -600,6 +601,18 @@ namespace ParaDesk.Diagnostics
             Check("128 种组合下 ReadyToStart ⇔ NextAction == null", mismatch == 0, firstBad);
             Check("Blocked 时绝不 ReadyToStart", blockedReady == 0, null);
             Eq("恰好一种组合就绪", 1, ready);
+        }
+
+        private static void TestDesktopExitCallbacks()
+        {
+            Check("当前注销尝试且仍处于等待阶段：接受结果",
+                  Ui.AppContext.ShouldHandleLogoffCallback(7, 7, true), null);
+            Check("超时后恢复正常状态：忽略迟到结果",
+                  !Ui.AppContext.ShouldHandleLogoffCallback(7, 7, false), null);
+            Check("新的注销尝试已开始：忽略旧结果",
+                  !Ui.AppContext.ShouldHandleLogoffCallback(7, 8, true), null);
+            Check("旧退出阶段的回调：不触发注销完成",
+                  !Ui.AppContext.ShouldHandleLogoffCallback(0, 1, false), null);
         }
 
         private static void TestOptimization120()

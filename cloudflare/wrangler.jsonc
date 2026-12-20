@@ -4,6 +4,7 @@
   "compatibility_date": "2026-05-01",
   "workers_dev": true,
   "preview_urls": false,
+  "compatibility_flags": ["nodejs_compat"],
   "kv_namespaces": [{ "binding": "RELEASES" }],
-  "triggers": { "crons": ["*/5 * * * *"] }
+  "triggers": { "crons": [] }
 }

@@ -1,6 +1,6 @@
 ParaDesk - third-party notices
 
-ParaDesk is licensed under the PolyForm Strict License 1.0.0 (see LICENSE).
+ParaDesk is licensed under the MIT License (see LICENSE).
 The components below remain under their own licenses.
 
 ========================================================================

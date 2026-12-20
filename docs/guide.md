@@ -10,7 +10,7 @@
 ## Quick start
 
 1. Run the downloaded installer, then open `ParaDesk.exe`.
-2. Select a monitor and click **Start desktop**. Initial setup requires administrator approval. Restart Windows only if Diagnostics requests it.
+2. Select a monitor and click **Start desktop**. Initial setup requires administrator approval. Restart Windows only if Diagnostics requests it. The desktop opens in a resizable window; to fill a monitor instead, set **Window mode** to full screen before starting.
 3. Use **Reattach** to restore a hidden desktop. Window mode, scale and clipboard changes apply after detaching and reattaching; resolution changes apply live.
 
 | Hotkey | Action |
@@ -110,7 +110,7 @@ Replace the example executable path with your own. Complete ParaDesk's initial s
 ### 开始使用
 
 1. 运行下载的安装程序，安装后打开 `ParaDesk.exe`。
-2. 选择显示器，点 **启动桌面**。首次配置需要管理员授权；仅在诊断页提示需要时重启电脑。
+2. 选择显示器，点 **启动桌面**。首次配置需要管理员授权；仅在诊断页提示需要时重启电脑。分身桌面默认以可缩放窗口打开；想铺满整块屏，可在启动前把 **窗口模式** 改为全屏。
 3. 收起后可点 **重新接入** 恢复画面。窗口模式、缩放和剪贴板设置需收起后修改、重新接入生效；分辨率可即时修改。
 
 | 热键 | 操作 |
@@ -169,7 +169,7 @@ Requires .NET SDK 8.0 / 需要 .NET SDK 8.0：
 ```powershell
 dotnet build src/ParaDesk.App/ParaDesk.App.csproj -c Release
 .\selftest.ps1 -Release
-.\publish.ps1 -Version 2.0.0 -SelfTest
+.\publish.ps1 -Version 2.0.1 -SelfTest
 ```
 
 The release workflow uses Inno Setup 7.1.1 with all eight languages. / 发布流程使用包含八种语言的 Inno Setup 7.1.1。

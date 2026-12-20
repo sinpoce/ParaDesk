@@ -263,9 +263,9 @@ If something goes wrong
   zip to an issue at https://github.com/sinpoce/ParaDesk/issues
   Log file: %LOCALAPPDATA%\ParaDesk\paradesk.log
 
-Licence: PolyForm Strict License 1.0.0 (see LICENSE.txt). Free for personal
-and other noncommercial use. Commercial use, modification and redistribution
-are not permitted. Third-party components: see THIRD-PARTY-NOTICES.txt.
+Licence: MIT License (see LICENSE.txt). Personal and commercial use,
+modification and redistribution are allowed; keep the copyright and
+licence notice with copies. Third-party components: see THIRD-PARTY-NOTICES.txt.
 "@
 
     $readmeZh = @"
@@ -321,8 +321,8 @@ MCP 与控制台
   https://github.com/sinpoce/ParaDesk/issues 的问题里。
   日志文件：%LOCALAPPDATA%\ParaDesk\paradesk.log
 
-许可：PolyForm Strict License 1.0.0（见 LICENSE.txt）。个人及其他非商业用途可免费使用，
-      禁止商用、修改和再分发。第三方组件见 THIRD-PARTY-NOTICES.txt。
+许可：MIT License（见 LICENSE.txt）。允许个人和商业使用、修改与再分发；
+      复制或分发时请保留版权及许可声明。第三方组件见 THIRD-PARTY-NOTICES.txt。
 "@
 
     Write-DocFile -Path (Join-Path $stage 'README.txt') -Text $readmeEn

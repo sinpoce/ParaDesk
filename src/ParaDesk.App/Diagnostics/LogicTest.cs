@@ -414,6 +414,22 @@ namespace ParaDesk.Diagnostics
             Check("合法的 windowMode/clipboard/scalePercent 保持原值",
                   gp != null && gp.WindowMode == WindowMode.Pip && gp.Clipboard == ClipboardMode.Manual && gp.ScalePercent == 150,
                   gp == null ? "没有方案" : gp.WindowMode + "/" + gp.Clipboard + "/" + gp.ScalePercent);
+
+            Eq("新配置默认以窗口启动", WindowMode.Windowed, fresh.Profiles[0].WindowMode);
+            Eq("越界 windowMode 99 回到默认的窗口模式", WindowMode.Windowed, p == null ? (WindowMode)(-1) : p.WindowMode);
+            Eq("旧版没动过的全屏默认值迁移为窗口", WindowMode.Windowed, ModeAfterLoad(2, "\"windowMode\":0"));
+            Eq("指定过显示器的全屏方案保持全屏", WindowMode.Fullscreen,
+               ModeAfterLoad(2, "\"windowMode\":0,\"monitorDevice\":\"\\\\\\\\.\\\\DISPLAY2\""));
+            Eq("用过窗口又切回全屏的方案保持全屏", WindowMode.Fullscreen,
+               ModeAfterLoad(2, "\"windowMode\":0,\"windowX\":54,\"windowY\":238,\"windowWidth\":2232,\"windowHeight\":1381"));
+            Eq("旧版的画中画方案不受迁移影响", WindowMode.Pip, ModeAfterLoad(2, "\"windowMode\":2"));
+            Eq("新版里选的全屏不会再被改回窗口", WindowMode.Fullscreen, ModeAfterLoad(3, "\"windowMode\":0"));
+        }
+
+        private static WindowMode ModeAfterLoad(int schema, string profileFields)
+        {
+            var s = Parse("{\"schemaVersion\":" + schema + ",\"profiles\":[{\"name\":\"A\"," + profileFields + "}]}", false);
+            return s == null || s.Profiles == null || s.Profiles.Count == 0 ? (WindowMode)(-1) : s.Profiles[0].WindowMode;
         }
 
         private static void TestRecordingOptions()

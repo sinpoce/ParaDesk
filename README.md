@@ -1,6 +1,8 @@
 # ParaDesk
 
-Run a second Windows desktop on the same PC with independent mouse and keyboard input. Both desktops use your current Windows account and share your apps and files.
+A second Windows desktop with independent mouse and keyboard input, sharing your existing account, applications and files.
+
+Give your agent a dedicated workspace. Let it operate browsers, interact with applications and complete tasks on a separate desktop while you continue working without interruption.
 
 **[Download for Windows](https://github.com/sinpoce/ParaDesk/releases/latest)** · [简体中文](#简体中文) · [User guide](docs/guide.md) · [Releases](https://github.com/sinpoce/ParaDesk/releases)
 
@@ -9,14 +11,14 @@ Run a second Windows desktop on the same PC with independent mouse and keyboard 
   <img src="docs/images/desktop-light.png" alt="ParaDesk showing the main desktop on Monitor 1 and a second desktop running on Monitor 2" width="100%">
 </picture>
 
-## Two desktops, one PC
+## Features
 
-Put a live dashboard on a spare monitor, or record a walkthrough on the second desktop while keeping your notes and messages on the main one. On a single screen, open the second desktop in a resizable window or keep it in view with picture-in-picture.
-
-- **Save your layout.** Choose a monitor, resolution and scale, then save them as a profile for the next session.
-- **Control what you share.** Switch the clipboard between automatic sharing, manual sync and off. Use a separate browser profile to keep tabs and sign-ins apart.
-- **Capture a window or monitor.** Take screenshots, pause and resume recording, or split long recordings into shorter files.
-- **Keep apps running.** Press `Ctrl+Alt+D` to hide or show the second desktop. **Close desktop** signs out of that session and ends its apps.
+- **Independent Desktop** — Run a second Windows desktop with its own mouse and keyboard input. Supports fullscreen, resizable windows and picture-in-picture.
+- **Dedicated Agent Workspace** — Run desktop agents in a separate workspace without interfering with your mouse, keyboard or active windows.
+- **[CLI](docs/guide.md#command-line)** — Manage desktop sessions, capture screenshots and control recordings directly from the command line.
+- **[MCP](docs/guide.md#mcp-and-console-client)** — Connect compatible clients to manage desktops, switch profiles, take screenshots and control recordings.
+- **Recording & Screenshots** — Capture windows or monitors with configurable quality, frame rate and audio.
+- **Multi-language Support** — Eight languages with automatic system language detection.
 
 ## Get started
 
@@ -32,18 +34,20 @@ ParaDesk supports one parallel desktop at a time. Both desktops share your accou
 
 ## 简体中文
 
-ParaDesk 可以在同一台电脑上启动第二个独立的 Windows 桌面。两个桌面的键鼠输入互不干扰，共享当前账户、应用和文件。
+启动第二个独立的 Windows 桌面，拥有独立的鼠标和键盘输入，共享当前账户、应用与文件。
+
+为智能体提供独立的工作空间。让智能体在分身桌面中操作浏览器、使用应用程序、执行自动化任务，而你可以继续在主桌面工作，互不干扰。
 
 **[下载 Windows 安装包](https://github.com/sinpoce/ParaDesk/releases/latest)** · [使用指南](docs/guide.md#简体中文) · [更新记录](https://github.com/sinpoce/ParaDesk/releases)
 
-### 一台电脑，两个桌面
+### 主要功能
 
-你可以在副屏上常驻数据看板，也可以用分身桌面录制教程，把讲稿和聊天窗口留在主桌面。只有一块屏幕时，可以用可缩放窗口打开分身桌面，或用画中画随时查看。
-
-- 把显示器、分辨率和缩放比例保存为**显示方案**，下次启动时直接套用。
-- **剪贴板**可选自动共享、手动同步或不共享。独立的浏览器配置可将两边的标签页和登录状态分开。
-- 选择窗口或显示器进行**截图和录屏**。录制过程中可以暂停、继续，也可以按时长自动分段。
-- 按 `Ctrl+Alt+D` 收起或显示分身桌面，**收起后应用会继续运行**。点击 **关闭桌面** 会注销该会话并结束其中的应用。
+- **独立桌面** — 独立的鼠标与键盘输入，支持全屏、可缩放窗口和画中画模式。
+- **智能体工作空间** — 让桌面智能体在独立空间中运行，无需占用你的鼠标、键盘或当前操作窗口。
+- **[CLI 命令行](docs/guide.md#命令行和-mcp)** — 通过命令行管理桌面会话、截图与录制，方便集成自动化脚本。
+- **[MCP 支持](docs/guide.md#命令行和-mcp)** — 连接兼容的客户端，管理桌面、切换方案、截图及控制录制。
+- **录屏与截图** — 支持捕获窗口或显示器，自定义画质、帧率和音频。
+- **多语言支持** — 支持八种语言，自动识别系统语言。
 
 ### 快速开始
 

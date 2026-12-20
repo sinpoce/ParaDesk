@@ -10,9 +10,9 @@ namespace ParaDesk.Core
     /// <summary>桌面窗口呈现方式。</summary>
     public enum WindowMode
     {
-        /// <summary>无边框全屏钉在指定显示器（默认）。</summary>
+        /// <summary>无边框全屏钉在指定显示器。</summary>
         Fullscreen = 0,
-        /// <summary>普通可缩放窗口，松手后分辨率贴齐窗口。</summary>
+        /// <summary>普通可缩放窗口，松手后分辨率贴齐窗口（默认）。</summary>
         Windowed = 1,
         /// <summary>置顶悬浮小窗（画中画）。</summary>
         Pip = 2,
@@ -45,6 +45,12 @@ namespace ParaDesk.Core
     [DataContract]
     public class DesktopProfile
     {
+        /// <summary>
+        /// 默认用窗口而不是全屏：只有一块屏时，无边框全屏会把主桌面整个盖住，
+        /// 用户分不清眼前是主桌面还是分身桌面。
+        /// </summary>
+        public const WindowMode DefaultWindowMode = WindowMode.Windowed;
+
         [DataMember(Name = "name")] public string Name { get; set; }
 
         /// <summary>目标显示器设备名（\\.\DISPLAY1）。空=主屏之外的第一块。</summary>
@@ -81,7 +87,7 @@ namespace ParaDesk.Core
             {
                 Name = L.T("默认桌面"),
                 MonitorDevice = null,
-                WindowMode = WindowMode.Fullscreen,
+                WindowMode = DefaultWindowMode,
                 ResolutionMode = ResolutionMode.FollowMonitor,
                 CustomWidth = 1920,
                 CustomHeight = 1080,
@@ -153,7 +159,7 @@ namespace ParaDesk.Core
             AutoReattach = true;
         }
 
-        public const int CurrentSchema = 2;
+        public const int CurrentSchema = 3;
 
         public static AppSettings CreateDefault()
         {
@@ -446,6 +452,16 @@ namespace ParaDesk.Core
             {
                 s.SchemaVersion = 2;
             }
+            if (s.SchemaVersion < 3)
+            {
+                // 旧版默认全屏，并且会把这个默认值写进文件；只改默认值救不了已经装过的用户。
+                if (s.Profiles != null)
+                {
+                    foreach (var p in s.Profiles)
+                        if (p != null && IsUntouchedFullscreen(p)) p.WindowMode = DesktopProfile.DefaultWindowMode;
+                }
+                s.SchemaVersion = 3;
+            }
 
             var def = AppSettings.CreateDefault();
 
@@ -464,7 +480,7 @@ namespace ParaDesk.Core
             // 还没装上异常处理器，表现为启动即崩且无任何提示。
             foreach (var p in s.Profiles)
             {
-                if (!Enum.IsDefined(typeof(WindowMode), p.WindowMode)) p.WindowMode = WindowMode.Fullscreen;
+                if (!Enum.IsDefined(typeof(WindowMode), p.WindowMode)) p.WindowMode = DesktopProfile.DefaultWindowMode;
                 if (!Enum.IsDefined(typeof(ResolutionMode), p.ResolutionMode)) p.ResolutionMode = ResolutionMode.FollowMonitor;
                 if (!Enum.IsDefined(typeof(ClipboardMode), p.Clipboard)) p.Clipboard = ClipboardMode.Shared;
                 if (!Enum.IsDefined(typeof(DesktopAudioMode), p.DesktopAudio)) p.DesktopAudio = DesktopAudioMode.Local;
@@ -488,6 +504,17 @@ namespace ParaDesk.Core
             if (s.FindProfile(s.PreferredProfile) == null) s.PreferredProfile = s.ActiveProfile;
 
             return s;
+        }
+
+        /// <summary>
+        /// 全屏是旧默认值、而不是用户选的：没指定过显示器，也没留下过窗口几何。
+        /// 指定了显示器，或用过窗口又切回全屏的，都当作有意为之，不动。
+        /// </summary>
+        private static bool IsUntouchedFullscreen(DesktopProfile p)
+        {
+            return p.WindowMode == WindowMode.Fullscreen
+                && string.IsNullOrEmpty(p.MonitorDevice)
+                && p.WindowWidth == 0 && p.WindowHeight == 0;
         }
 
         private static List<HotkeyBinding> MigrateHotkeys(List<HotkeyBinding> hotkeys, List<HotkeyBinding> defaults)

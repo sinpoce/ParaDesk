@@ -1,0 +1,72 @@
+name: Sync update mirror
+
+on:
+  workflow_run:
+    workflows: [build]
+    branches: [main]
+    types: [completed]
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paradesk-cloudflare-mirror
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: >-
+      github.repository == 'sinpoce/ParaDesk' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Never run files from a triggering workflow or a release.
+      - name: Verify the latest public installer and sync it to Cloudflare
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYNC_TOKEN: ${{ secrets.PARADESK_MIRROR_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$SYNC_TOKEN"
+          mirror='https://paradesk-updates.sinpoces.workers.dev'
+          # Fixed name on the mirror; the GitHub asset carries the version.
+          fixed='ParaDesk-Setup.exe'
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > release.json
+          tag=$(jq -er 'select(.draft == false and .prerelease == false) | .tag_name' release.json)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          name="ParaDesk-${tag#v}-Setup.exe"
+          jq -e --arg name "$name" '[.assets[] | select(.name == $name and .state == "uploaded")] | select(length == 1) | .[0]' release.json > asset.json
+          digest=$(jq -er '.digest' asset.json)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          size=$(jq -er '.size | select(. > 0 and . <= 26214400)' asset.json)
+          verify() {
+            test "$(stat -c%s "$1")" = "$size" &&
+            test "sha256:$(sha256sum "$1" | cut -d' ' -f1)" = "$digest"
+          }
+          if curl -fsS --max-time 15 "$mirror/latest.json" | jq -e --arg tag "$tag" --arg sha "$digest" '.tag_name == $tag and .assets[0].digest == $sha' > /dev/null; then
+            if curl -fsS --max-time 45 "$mirror/$fixed" -o mirror.exe && verify mirror.exe; then
+              echo "Mirror already verified for $tag"
+              exit 0
+            fi
+          fi
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" --pattern "$name"
+          verify "$name"
+          curl --fail-with-body --silent --show-error --max-time 90 --retry 2 \
+            --header "Authorization: Bearer $SYNC_TOKEN" --header "X-Release-Tag: $tag" \
+            --header "X-Release-Digest: $digest" --upload-file "$name" "$mirror/sync"
+          for i in {1..18}; do
+            if curl -fsS --max-time 10 "$mirror/latest.json" | jq -e --arg tag "$tag" --arg sha "$digest" '.tag_name == $tag and .assets[0].digest == $sha' > /dev/null &&
+               curl -fsS --max-time 30 "$mirror/$fixed" -o mirror.exe && verify mirror.exe; then
+              echo "Verified $tag on Cloudflare"
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "::error::Cloudflare verification failed"
+          exit 1

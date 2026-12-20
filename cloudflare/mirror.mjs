@@ -1,81 +1,62 @@
-const repository = "sinpoce/ParaDesk";
+import { timingSafeEqual } from "node:crypto";
+
 const installer = "ParaDesk-Setup.exe";
-const api = "https://api.github.com/repos/" + repository + "/releases/latest";
-const releases = "https://github.com/" + repository + "/releases";
-const headers = { "User-Agent": "ParaDesk-Update-Mirror" };
 const maxSize = 25 * 1024 * 1024;
+const tagPattern = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
-export function manifest(release) {
-  const tag = release.tag_name;
-  if (release.draft !== false || release.prerelease !== false || !/^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(tag))
-    throw new Error("Not a stable release");
-  const matches = release.assets.filter(a => a.name === installer);
-  const asset = matches[0];
-  if (matches.length !== 1 || asset.state !== "uploaded" || !Number.isSafeInteger(asset.size) ||
-      asset.size <= 0 || asset.size > maxSize || !/^sha256:[a-f0-9]{64}$/.test(asset.digest))
-    throw new Error("No verified installer in release");
-  return {
-    tag_name: tag, draft: false, prerelease: false, html_url: releases + "/tag/" + tag,
-    assets: [{ name: installer, state: "uploaded", size: asset.size, digest: asset.digest }]
-  };
+function authorized(request, secret) {
+  if (!secret) return false;
+  const encoder = new TextEncoder();
+  const supplied = encoder.encode(request.headers.get("Authorization") || "");
+  const expected = encoder.encode("Bearer " + secret);
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 
-async function getInstaller(tag, request) {
-  let url = new URL(releases + "/download/" + tag + "/" + installer);
-  for (let i = 0; i < 5; i++) {
-    if (!["https://github.com", "https://release-assets.githubusercontent.com",
-          "https://objects.githubusercontent.com"].includes(url.origin) || url.username || url.password)
-      throw new Error("Unexpected asset host");
-    const res = await request(url, { headers, redirect: "manual" });
-    if (res.status === 200) return res;
-    await res.body?.cancel();
-    if (![301, 302, 303, 307, 308].includes(res.status) || !res.headers.has("Location"))
-      throw new Error("Asset request failed: " + res.status);
-    url = new URL(res.headers.get("Location"), url);
+function older(tag, previous) {
+  const next = tag.slice(1).split(".").map(Number);
+  const last = previous.slice(1).split(".").map(Number);
+  for (let i = 0; i < next.length; ++i) {
+    if (next[i] !== last[i]) return next[i] < last[i];
   }
-  throw new Error("Too many asset redirects");
+  return false;
 }
 
-// The timer and the first request use the same fixed upstream. No public uploads or URL input.
-export async function sync(store, request = fetch) {
-  const response = await request(api, { headers, redirect: "manual" });
-  if (response.status !== 200) throw new Error("Release request failed: " + response.status);
-  const next = manifest(await response.json());
-  const previous = await store.get("latest", "json");
-  const asset = next.assets[0];
-  if (next.tag_name === previous?.tag_name && asset.digest === previous.assets[0].digest) return previous;
-  if (previous && next.tag_name.localeCompare(previous.tag_name, "en", { numeric: true }) < 0)
-    throw new Error("Refusing a version rollback");
-  const download = await getInstaller(next.tag_name, request);
-  const length = download.headers.get("Content-Length");
-  if (length !== null && Number(length) !== asset.size) throw new Error("Unexpected file length");
-  const data = await download.arrayBuffer();
-  if (data.byteLength !== asset.size) throw new Error("Incomplete file");
+// Only the release job holds the upload credential. No Cloudflare account token is needed in GitHub.
+async function publish(request, env) {
+  if (!authorized(request, env.SYNC_TOKEN)) return new Response(null, {status: 403});
+  const tag = request.headers.get("X-Release-Tag");
+  const digest = request.headers.get("X-Release-Digest");
+  const size = Number(request.headers.get("Content-Length"));
+  if (!tagPattern.test(tag) || !/^sha256:[a-f0-9]{64}$/.test(digest) ||
+      !Number.isSafeInteger(size) || size <= 0 || size > maxSize)
+    return new Response(null, {status: 400});
+  const previous = await env.RELEASES.get("latest", "json");
+  if (previous && older(tag, previous.tag_name)) return new Response(null, {status: 409});
+  const data = await request.arrayBuffer();
+  if (data.byteLength !== size) return new Response(null, {status: 400});
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
   const hash = Array.from(bytes, x => x.toString(16).padStart(2, "0")).join("");
-  if ("sha256:" + hash !== asset.digest) throw new Error("Installer hash mismatch");
-  // Leave the last working version untouched if download or verification fails.
-  await store.put(asset.digest, data);
-  await store.put("latest", JSON.stringify(next));
-  return next;
+  if ("sha256:" + hash !== digest) return new Response(null, {status: 422});
+
+  const next = {
+    tag_name: tag, draft: false, prerelease: false,
+    html_url: "https://github.com/sinpoce/ParaDesk/releases/tag/" + tag,
+    assets: [{ name: installer, state: "uploaded", size, digest }]
+  };
+  // Publish the pointer only after a verified installer is stored.
+  await env.RELEASES.put(digest, data);
+  await env.RELEASES.put("latest", JSON.stringify(next));
+  return Response.json(next);
 }
 
 export default {
-  async scheduled(event, env) {
-    await sync(env.RELEASES);
-  },
   async fetch(request, env) {
-    if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405 });
     const path = new URL(request.url).pathname;
-    if (path !== "/latest.json" && path !== "/" + installer) return new Response(null, { status: 404 });
-    let latest = await env.RELEASES.get("latest", "json");
-    if (!latest && path === "/latest.json" && !isBootstrapping) {
-      isBootstrapping = true;
-      try { latest = await sync(env.RELEASES); }
-      catch (error) { console.error("Mirror bootstrap failed", error.message); }
-      finally { isBootstrapping = false; }
-    }
-    if (!latest) return new Response(null, { status: 503 });
+    if (path === "/sync" && request.method === "PUT") return publish(request, env);
+    if (!["GET", "HEAD"].includes(request.method)) return new Response(null, {status: 405});
+    if (path !== "/latest.json" && path !== "/" + installer) return new Response(null, {status: 404});
+    const latest = await env.RELEASES.get("latest", "json");
+    if (!latest) return new Response(null, {status: 503});
     const isHead = request.method === "HEAD";
     if (path === "/latest.json") {
       return new Response(isHead ? null : JSON.stringify(latest), {
@@ -84,7 +65,7 @@ export default {
     }
     const asset = latest.assets[0];
     const body = isHead ? null : await env.RELEASES.get(asset.digest, "stream");
-    if (!isHead && !body) return new Response(null, { status: 503 });
+    if (!isHead && !body) return new Response(null, {status: 503});
     return new Response(body, { headers: {
       "Content-Type": "application/octet-stream", "X-Content-Type-Options": "nosniff",
       "Content-Disposition": 'attachment; filename="' + installer + '"',
@@ -92,5 +73,3 @@ export default {
     }});
   }
 };
-
-let isBootstrapping = false;

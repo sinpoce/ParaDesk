@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [string]$Version = '',
-    # 只想快速出 zip 时用
+    # 仅供开发时检查打包目录
     [switch]$NoInstaller,
     [string]$IsccPath = '',
     [switch]$SelfTest,
@@ -14,7 +14,11 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'scripts\common.ps1')
 
-$outRoot = Join-Path $ParaDeskRoot 'dist'
+$outRoot = Join-Path $ParaDeskRoot 'dist/staging'
+$releaseDir = Join-Path $ParaDeskRoot 'dist/release'
+if (-not $NoInstaller -and $Platform -ne 'All') {
+    throw '发布安装包必须同时构建 AnyCPU 和 ARM64。单独测试架构请加 -NoInstaller。'
+}
 
 function Get-ProjectVersion {
     [xml]$xml = Read-ParaDeskText -Path $ParaDeskProject
@@ -89,8 +93,8 @@ $hkRecording = $hk['toggleRecording'].PadRight(12)
 
 $req = @{
     AnyCPU = @{
-        En = "  - Windows 10 1903 or later / Windows 11`n  - Pro, Enterprise or Education (Home has no child-session support)`n  - .NET Framework 4.8 (ships with Windows 10 1903 and later)`n  - On Windows on Arm this build runs under x64 emulation; use the -arm64 package to run natively"
-        Zh = "  - Windows 10 1903 或更高 / Windows 11`n  - 专业版、企业版或教育版（家庭版不含子会话功能）`n  - .NET Framework 4.8（Win10 1903+ 系统自带）`n  - 在 Arm 设备上本版本以 x64 模拟运行；请改用 -arm64 包以原生运行"
+        En = "  - Windows 10 1903 or later / Windows 11`n  - Pro, Enterprise or Education (Home has no child-session support)`n  - .NET Framework 4.8 (ships with Windows 10 1903 and later)`n  - Setup automatically selects the compatible build on Windows on Arm."
+        Zh = "  - Windows 10 1903 或更高 / Windows 11`n  - 专业版、企业版或教育版（家庭版不含子会话功能）`n  - .NET Framework 4.8（Win10 1903+ 系统自带）`n  - 安装程序会自动选择与当前电脑兼容的版本。"
     }
     ARM64 = @{
         En = "  - Windows 11 on Arm (Arm64)`n  - Pro, Enterprise or Education (Home has no child-session support)`n  - .NET Framework 4.8.1 (ships with Windows 11 22H2 and later)"
@@ -170,7 +174,7 @@ foreach ($flavor in $flavors) {
         else { $notPackaged.Add($rel) }
     }
 
-    foreach ($must in @('ParaDesk.exe', 'Wpf.Ui.dll')) {
+    foreach ($must in @('ParaDesk.exe', 'paradesk-cli.exe', 'Wpf.Ui.dll')) {
         if ($packaged -notcontains $must) { throw "输出目录里缺少 $must，无法打包: $binFull" }
     }
     if ($packaged -notcontains 'ParaDesk.exe.config') { Write-Warning '输出目录里没有 ParaDesk.exe.config（绑定重定向），发布包可能无法加载 WinRT 组件。' }
@@ -183,7 +187,9 @@ foreach ($flavor in $flavors) {
         Write-Warning ("输出目录里有、但没有打包的文件：{0}`n  如果程序运行需要它们，请在 publish.ps1 的 includeExt 里补上扩展名。" -f ($notPackaged -join ', '))
     }
 
+    Copy-Item -LiteralPath (Join-Path $ParaDeskRoot 'src\ParaDesk.App\Assets\Flags\LICENSE.txt') -Destination (Join-Path $stage 'LICENSE-flag-icons.txt')
     Copy-Item -LiteralPath (Join-Path $ParaDeskRoot 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt')
+    Copy-Item -LiteralPath (Join-Path $ParaDeskRoot 'THIRD-PARTY-NOTICES.txt') -Destination $stage
 
     $skillStage = Join-Path $stage 'skills\paradesk-cli'
     New-Item -ItemType Directory -Force -Path $skillStage | Out-Null
@@ -196,8 +202,7 @@ foreach ($flavor in $flavors) {
 ParaDesk $ver
 
 A second Windows desktop on your spare monitor, with its own mouse and
-keyboard, sharing your account and all your files. Let an AI coding agent
-work over there while you keep using your own desktop.
+keyboard, sharing your account and all your files.
 
 Requirements
 $reqEn
@@ -208,12 +213,23 @@ First use
   2. Restart Windows only if the diagnostic page requires it.
   3. Pick a monitor and press "Start desktop".
 
+Updates
+  Choose Settings > Check for updates. Select Update now to download and install.
+
 Default hotkeys
   $hkDesktop Show / hide the parallel desktop
   $hkViewOnly Toggle view only
   $hkRecording Start / stop recording
   More actions (screenshot, pause recording, ...) can be bound on the
   Hotkeys page; they are unbound by default.
+
+MCP and console
+  paradesk-cli.exe status --json
+  paradesk-cli.exe profiles --json
+  paradesk-cli.exe mcp-config
+  Choose Settings > MCP / CLI > Copy configuration to copy the current path and arguments.
+  For stdio use ParaDesk.exe with --mcp. Access includes capture,
+  recording and signing out of the desktop. Keep ParaDesk running for controls.
 
 Command line (also works from inside the parallel desktop)
   ParaDesk.exe --status [--json]              current state
@@ -247,9 +263,9 @@ If something goes wrong
   zip to an issue at https://github.com/sinpoce/ParaDesk/issues
   Log file: %LOCALAPPDATA%\ParaDesk\paradesk.log
 
-Licence: MIT License (see LICENSE.txt). Personal and commercial use,
-modification and redistribution are allowed; keep the copyright and
-licence notice with copies.
+Licence: PolyForm Strict License 1.0.0 (see LICENSE.txt). Free for personal
+and other noncommercial use. Commercial use, modification and redistribution
+are not permitted. Third-party components: see THIRD-PARTY-NOTICES.txt.
 "@
 
     $readmeZh = @"
@@ -257,7 +273,6 @@ ParaDesk 分身桌面  $ver
 
 在闲置的显示器上开出第二个 Windows 桌面，拥有独立的鼠标键盘，
 与主桌面互不干扰；同时共用同一账户与全部文件。
-适合让 AI 编程 agent 在那边干活，你在这边照常用电脑。
 
 运行要求
 $reqZh
@@ -267,11 +282,22 @@ $reqZh
   2. 仅在诊断页提示需要时重启电脑
   3. 选择显示器，点“启动桌面”
 
+软件更新
+  在设置中点击“检查更新”，选择“立即更新”后才会下载并安装。
+
 默认快捷键
   $hkDesktop 显示 / 收起分身桌面
   $hkViewOnly 切换“仅查看”
   $hkRecording 开始 / 停止录制
   截图、暂停录制等更多动作可在“热键”页自行绑定（默认不占用）。
+
+MCP 与控制台
+  paradesk-cli.exe status --json
+  paradesk-cli.exe profiles --json
+  paradesk-cli.exe mcp-config
+  在“设置 → MCP / CLI”中点击“复制配置”，粘贴到客户端。
+  标准输入输出模式使用 ParaDesk.exe --mcp，可查询状态、截图、录制和注销桌面。
+  使用控制命令时，请保持 ParaDesk 主程序运行。
 
 命令行（在分身桌面里也能用）
   ParaDesk.exe --status [--json]              查看当前状态
@@ -295,42 +321,12 @@ $reqZh
   https://github.com/sinpoce/ParaDesk/issues 的问题里。
   日志文件：%LOCALAPPDATA%\ParaDesk\paradesk.log
 
-许可：MIT License（见 LICENSE.txt）。允许个人和商业使用、修改与再分发；
-      复制或分发时请保留版权及许可声明。
+许可：PolyForm Strict License 1.0.0（见 LICENSE.txt）。个人及其他非商业用途可免费使用，
+      禁止商用、修改和再分发。第三方组件见 THIRD-PARTY-NOTICES.txt。
 "@
 
     Write-DocFile -Path (Join-Path $stage 'README.txt') -Text $readmeEn
     Write-DocFile -Path (Join-Path $stage '使用说明.txt') -Text $readmeZh
-
-    $zip = Join-Path $outRoot "ParaDesk-$ver$suffix.zip"
-    if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
-    Add-Type -AssemblyName System.IO.Compression
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-
-    $stageFull = (Resolve-Path -LiteralPath $stage).ProviderPath.TrimEnd('\')
-    $zipStream = [IO.File]::Open($zip, [IO.FileMode]::CreateNew)
-    try {
-        $archive = New-Object IO.Compression.ZipArchive($zipStream, [IO.Compression.ZipArchiveMode]::Create)
-        try {
-            foreach ($f in @(Get-ChildItem -LiteralPath $stageFull -Recurse -File)) {
-                $entryName = $f.FullName.Substring($stageFull.Length + 1).Replace('\', '/')
-                [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                    $archive, $f.FullName, $entryName, [IO.Compression.CompressionLevel]::Optimal)
-            }
-        }
-        finally { $archive.Dispose() }
-    }
-    finally { $zipStream.Dispose() }
-
-    $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
-    Set-Content -LiteralPath (Join-Path $outRoot "ParaDesk-$ver$suffix.sha256") -Value "$hash  ParaDesk-$ver$suffix.zip" -Encoding ASCII
-
-    Write-Host ''
-    Write-Host "输出目录 : $stage" -ForegroundColor Green
-    Write-Host "压缩包   : $zip" -ForegroundColor Green
-    Write-Host ("大小     : {0:N2} MB" -f ((Get-Item -LiteralPath $zip).Length / 1MB))
-    Write-Host "SHA256   : $hash"
-
     $stages[$flavor] = $stage
 }
 
@@ -363,63 +359,46 @@ if ($NoInstaller) {
     Write-Host ''
     Write-Host '已跳过安装包（-NoInstaller）。' -ForegroundColor DarkGray
 }
-elseif (-not $stages.ContainsKey('AnyCPU')) {
-    Write-Host ''
-    Write-Host '只构建了 ARM64，跳过安装包（安装包以 AnyCPU 版本为主体）。' -ForegroundColor DarkGray
-}
 else {
     $iscc = Find-ISCC $IsccPath
-    if (-not $iscc) {
-        Write-Host ''
-        Write-Warning '未找到 Inno Setup（ISCC.exe），只产出了 zip。'
-        Write-Host '  安装：winget install JRSoftware.InnoSetup（需要 6.3 或更高版本），或用 -IsccPath 指定 ISCC.exe。' -ForegroundColor DarkGray
+    if (-not $iscc) { throw '未找到 Inno Setup，请使用 -IsccPath 指定 ISCC.exe。' }
+    New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
+    Write-Host "构建安装包 ... ($iscc)" -ForegroundColor Cyan
+    $iss = Join-Path $ParaDeskRoot 'installer\ParaDesk.iss'
+    $isccArgs = @("/DAppVersion=$ver", "/DSourceDir=$($stages['AnyCPU'])", "/DOutputDir=$releaseDir")
+    if ($stages.ContainsKey('ARM64')) {
+        $isccArgs += "/DSourceDirArm64=$($stages['ARM64'])"
+        Write-Host '  安装包内含原生 ARM64 版本，在 Arm 设备上自动安装它' -ForegroundColor DarkGray
     }
-    else {
-        Write-Host ''
-        Write-Host "构建安装包 ... ($iscc)" -ForegroundColor Cyan
-        $iss = Join-Path $ParaDeskRoot 'installer\ParaDesk.iss'
-        $isccArgs = @("/DAppVersion=$ver", "/DSourceDir=$($stages['AnyCPU'])", "/DOutputDir=$outRoot")
-        if ($stages.ContainsKey('ARM64')) {
-            $isccArgs += "/DSourceDirArm64=$($stages['ARM64'])"
-            Write-Host '  安装包内含原生 ARM64 版本，在 Arm 设备上自动安装它' -ForegroundColor DarkGray
-        }
 
-        $isccDir = Split-Path -Parent $iscc
-        $zhIsl = Join-Path $isccDir 'Languages\ChineseSimplified.isl'
-        if (Test-Path -LiteralPath $zhIsl -PathType Leaf) {
-            $isccArgs += '/DWithChinese'
-            Write-Host '  安装界面：英文 + 简体中文' -ForegroundColor DarkGray
+    $isccDir = Split-Path -Parent $iscc
+    foreach ($language in 'ChineseSimplified','ChineseTraditional','Japanese','Korean','Spanish','French','German') {
+        $isl = Join-Path $isccDir "Languages\$language.isl"
+        if (-not (Test-Path -LiteralPath $isl -PathType Leaf)) {
+            throw "安装包缺少语言文件 $isl，请使用带完整语言包的 Inno Setup。"
         }
-        else {
-            Write-Warning "这份 Inno Setup 没有 Languages\ChineseSimplified.isl，只打英文界面的安装包。"
-            Write-Host "  要中文安装界面：从 https://jrsoftware.org/files/istrans/ 下载 Chinese Simplified 的 ChineseSimplified.isl，" -ForegroundColor DarkGray
-            Write-Host "  放到 $isccDir\Languages\ 下后重新运行。" -ForegroundColor DarkGray
-        }
-        $isccArgs += $iss
-
-        $prevEap = $ErrorActionPreference
-        $ErrorActionPreference = 'Continue'
-        try {
-            $isccOutput = @(& $iscc @isccArgs 2>&1 | ForEach-Object { "$_" })
-            $isccCode = $LASTEXITCODE
-        }
-        finally { $ErrorActionPreference = $prevEap }
-        if ($isccCode -ne 0) {
-            $isccOutput | ForEach-Object { Write-Host "  $_" }
-            throw "安装包构建失败 ($isccCode)"
-        }
-
-        $setup = Join-Path $outRoot "ParaDesk-$ver-Setup.exe"
-        if (-not (Test-Path -LiteralPath $setup)) { throw "找不到安装包产物: $setup" }
-
-        $setupHash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
-        Set-Content -LiteralPath (Join-Path $outRoot "ParaDesk-$ver-Setup.sha256") `
-            -Value "$setupHash  ParaDesk-$ver-Setup.exe" -Encoding ASCII
-
-        Write-Host "安装包   : $setup" -ForegroundColor Green
-        Write-Host ("大小     : {0:N2} MB" -f ((Get-Item -LiteralPath $setup).Length / 1MB))
-        Write-Host "SHA256   : $setupHash"
     }
+    $isccArgs += $iss
+
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $isccOutput = @(& $iscc @isccArgs 2>&1 | ForEach-Object { "$_" })
+        $isccCode = $LASTEXITCODE
+    }
+    finally { $ErrorActionPreference = $prevEap }
+    if ($isccCode -ne 0) {
+        $isccOutput | ForEach-Object { Write-Host "  $_" }
+        throw "安装包构建失败 ($isccCode)"
+    }
+
+    $setup = Join-Path $releaseDir "ParaDesk-$ver-Setup.exe"
+    if (-not (Test-Path -LiteralPath $setup)) { throw "找不到安装包产物: $setup" }
+
+    $setupHash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
+    Write-Host "安装包   : $setup" -ForegroundColor Green
+    Write-Host ("大小     : {0:N2} MB" -f ((Get-Item -LiteralPath $setup).Length / 1MB))
+    Write-Host "SHA256   : $setupHash"
 }
 
 Write-Host ''

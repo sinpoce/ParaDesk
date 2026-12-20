@@ -84,8 +84,6 @@ namespace ParaDesk.Core
             Add("分身桌面已连接。", "The parallel desktop is connected.");
             Add("分身桌面在连上之前被关闭了。", "The parallel desktop was closed before it connected.");
             Add("连接失败：", "Connection failed: ");
-            Add("等待 100 秒仍未连上，分身桌面仍在连接中。",
-                "Still not connected after 100 seconds; the parallel desktop is still connecting.");
             Add("画面已经是收起状态，分身桌面在后台运行。",
                 "The view is already hidden; the parallel desktop is running in the background.");
             Add("分身桌面没有在运行。", "The parallel desktop isn't running.");

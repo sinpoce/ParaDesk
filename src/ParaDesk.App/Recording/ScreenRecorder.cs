@@ -93,7 +93,6 @@ namespace ParaDesk.Recording
         private TimeSpan _frameInterval;
         private volatile bool _paused;
         private string _outputPath;
-        private DateTime _startedAt;
         private CancellationTokenSource _cts;
 
         /// <summary>
@@ -129,7 +128,6 @@ namespace ParaDesk.Recording
 
         public RecorderState State { get { return _state; } }
         public string OutputPath { get { return _outputPath; } }
-        public DateTime StartedAt { get { return _startedAt; } }
         private TimeSpan _finalElapsed;
         public TimeSpan Elapsed
         {
@@ -240,7 +238,6 @@ namespace ParaDesk.Recording
                 _outputPath = BuildOutputPath(_options, target);
                 Directory.CreateDirectory(Path.GetDirectoryName(_outputPath));
 
-                _startedAt = DateTime.Now;
 
                 int fps = _options.FrameRate;
                 _frameInterval = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / fps);

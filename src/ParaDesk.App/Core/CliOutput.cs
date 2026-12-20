@@ -150,9 +150,9 @@ namespace ParaDesk.Core
             if (type == FILE_TYPE_CHAR)
             {
                 uint mode;
-                if (attached && GetConsoleMode(h, out mode))
+                if (GetConsoleMode(h, out mode))
                 {
-                    _attached = true;
+                    _attached = attached;
                     UseConsole();
                     return;
                 }

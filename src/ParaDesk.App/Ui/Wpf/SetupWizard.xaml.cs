@@ -12,10 +12,6 @@ namespace ParaDesk.Shell
 {
     internal partial class SetupWizard
     {
-        private static readonly Brush OkBrush = FrozenBrush(Color.FromRgb(0x10, 0x89, 0x3E));
-        private static readonly Brush PendingBrush = FrozenBrush(Color.FromRgb(0xB8, 0x86, 0x0B));
-        private static readonly Brush BlockedBrush = FrozenBrush(Color.FromRgb(0xC4, 0x2B, 0x1C));
-
         private static readonly string[][] HotkeyLines =
         {
             new[] { "toggleDesktop", "• {0} 显示 / 收起分身桌面" },
@@ -188,7 +184,7 @@ namespace ParaDesk.Shell
             {
                 CheckBar.Severity = global::Wpf.Ui.Controls.InfoBarSeverity.Success;
                 CheckBar.Title = L.T("全部就绪");
-                CheckBar.Message = L.T("无需额外配置，可以直接跳到选择显示位置。");
+                CheckBar.Message = "";
             }
             else
             {
@@ -205,13 +201,12 @@ namespace ParaDesk.Shell
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(230) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            var icon = new global::Wpf.Ui.Controls.SymbolIcon
+            var icon = new TileIcon
             {
-                Symbol = ok ? global::Wpf.Ui.Controls.SymbolRegular.CheckmarkCircle24
-                     : (blocking ? global::Wpf.Ui.Controls.SymbolRegular.ErrorCircle24
-                                 : global::Wpf.Ui.Controls.SymbolRegular.Circle24),
-                FontSize = 17,
-                Foreground = ok ? OkBrush : (blocking ? BlockedBrush : PendingBrush),
+                Kind = ok ? "check" : (blocking ? "cross" : "warning"),
+                Width = 18,
+                Height = 18,
+                HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
             };
             Grid.SetColumn(icon, 0);
@@ -230,21 +225,14 @@ namespace ParaDesk.Shell
             var detail = new TextBlock
             {
                 Text = ok ? okText : failText,
-                Opacity = 0.7,
                 TextWrapping = TextWrapping.Wrap,
                 VerticalAlignment = VerticalAlignment.Center,
             };
+            detail.SetResourceReference(TextBlock.ForegroundProperty, "PdTextMuted");
             Grid.SetColumn(detail, 2);
             row.Children.Add(detail);
 
             CheckList.Children.Add(row);
-        }
-
-        private static Brush FrozenBrush(Color c)
-        {
-            var b = new SolidColorBrush(c);
-            b.Freeze();
-            return b;
         }
 
         // ---------------- 第 3 步：选屏 ----------------
@@ -341,8 +329,9 @@ namespace ParaDesk.Shell
             else
             {
                 SwStartNow.IsEnabled = true;
-                LblStartNowHint.Text = L.T("关闭向导后马上在选定的屏幕上开出分身桌面");
+                LblStartNowHint.Text = "";
             }
+            LblStartNowHint.Visibility = LblStartNowHint.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
 
         // ---------------- 导航 ----------------
@@ -409,9 +398,10 @@ namespace ParaDesk.Shell
 
         private void ApplyStartup(AppSettings s, bool on)
         {
-            if (on) s.StartMinimized = true;
-            s.RunAtStartup = on;
-            if (!StartupRegistration.SetEnabled(on, s.StartMinimized))
+            bool saved = StartupRegistration.SetEnabled(on, on || s.StartMinimized);
+            s.RunAtStartup = StartupRegistration.IsEnabled();
+            if (saved && on && s.RunAtStartup) s.StartMinimized = true;
+            if (!saved || s.RunAtStartup != on)
             {
                 MessageBox.Show(this, L.T("设置开机自启失败，详见日志。"), AppInfo.ProductName,
                     MessageBoxButton.OK, MessageBoxImage.Warning);

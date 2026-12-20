@@ -139,9 +139,13 @@ namespace ParaDesk.Core
 
         [DataMember(Name = "autoReattach")] public bool AutoReattach { get; set; }
 
-        [DataMember(Name = "checkUpdates")] public bool CheckUpdates { get; set; }
 
         [DataMember(Name = "preferredProfile")] public string PreferredProfile { get; set; }
+
+        /// <summary>沙盒修复进行到哪一步，见 SandboxRepair；空为没有进行中的修复。</summary>
+        [DataMember(Name = "sandboxRepairStage", EmitDefaultValue = false)] public string SandboxRepairStage { get; set; }
+        /// <summary>进入该阶段时的开机时刻，用来判断之后是否重启过。</summary>
+        [DataMember(Name = "sandboxRepairBoot", EmitDefaultValue = false)] public long SandboxRepairBoot { get; set; }
 
         [OnDeserializing]
         private void OnDeserializing(StreamingContext c)
@@ -164,7 +168,6 @@ namespace ParaDesk.Core
                 AutoLogoffOnShutdown = true,
                 AutoStartDesktop = false,
                 AutoReattach = true,
-                CheckUpdates = false,
                 Profiles = new List<DesktopProfile> { DesktopProfile.CreateDefault() },
                 ActiveProfile = L.T("默认桌面"),
                 Recording = ParaDesk.Recording.RecordingOptions.CreateDefault(),

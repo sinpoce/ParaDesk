@@ -23,8 +23,6 @@ namespace ParaDesk.Core
             Add("登录 Windows 后自动在托盘运行", "Run in the tray when I sign in to Windows");
             Add("默认开启仅查看", "Turn on view only by default");
             Add("完成后立即启动分身桌面", "Start the parallel desktop when I finish");
-            Add("关闭向导后马上在选定的屏幕上开出分身桌面",
-                "Opens the parallel desktop on the chosen screen as soon as the wizard closes");
             Add("分身桌面已经在运行。", "The parallel desktop is already running.");
             Add("暂时不能直接启动：{0}", "Can't start it directly yet: {0}");
             Add("启动分身桌面失败，详见日志。", "Couldn't start the parallel desktop — see the log.");
@@ -34,8 +32,6 @@ namespace ParaDesk.Core
             Add("确定清除已保存的登录凭据吗？清除后立即生效，无法撤销。",
                 "Clear the saved sign-in credentials? This takes effect immediately and can't be undone.");
             Add("请填写密码。", "Enter a password.");
-            Add("读取已保存的密码失败，请重新输入密码。",
-                "Couldn't read the saved password. Please enter the password again.");
 
             Add("「{0}」已经是另一块显示器的名字，请换一个。",
                 "\"{0}\" is already the name of another monitor. Please choose a different name.");

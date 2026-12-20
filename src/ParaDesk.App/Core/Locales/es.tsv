@@ -1,0 +1,912 @@
+{0} 不能在分身桌面内运行，请回到主桌面打开。	{0} no se puede ejecutar en el escritorio paralelo. Ábrelo desde el escritorio principal.
+{0} 已经在运行（请查看系统托盘）。	{0} ya está funcionando (ver la bandeja del sistema).
+出现未预期的错误：	Se produjo un error inesperado:
+命令格式无法识别（命令行与正在运行的程序版本可能不一致）。	Formato de comando no reconocido (la línea de comandos y el programa de ejecución pueden ser versiones diferentes).
+ParaDesk 正在退出，没有执行这条命令。	ParaDesk está cerrando; el comando no fue ejecutado.
+ParaDesk 还没准备好接收命令，请稍后再试。	ParaDesk no está listo para aceptar comandos todavía. Por favor inténtelo de nuevo en breve.
+ParaDesk 处理这条命令超时。	ParaDesk se fijó en el manejo de este comando.
+ParaDesk 没有给出结果。	ParaDesk no regresó ningún resultado.
+等待 ParaDesk 应答超时。	Hora de esperar una respuesta de ParaDesk.
+无法解析 ParaDesk 的应答。	No podía analizar la respuesta de ParaDesk.
+与 ParaDesk 通信失败：	Failed to communicate with ParaDesk: 
+与 ParaDesk 通信失败。	No se comunica con ParaDesk.
+正在运行的 ParaDesk 是不支持命令行控制的旧版本，请先退出它（托盘图标 → 退出）再重新打开。	El ParaDesk en ejecución es una versión más antigua sin control de línea de comandos. Quit it first (tray icon → Exit), y luego comienza de nuevo.
+ParaDesk 在处理这条命令时断开了连接（可能已退出或崩溃），详见日志。	ParaDesk cerró la conexión mientras manejaba este comando (puede haber salido o se estrelló). Vea el registro para más detalles.
+ParaDesk 正在运行，但暂时接收不了命令（正忙、正在启动或正在退出），请稍后重试。	ParaDesk está funcionando pero no puede aceptar comandos en este momento (busy, start or exiting). Por favor inténtelo de nuevo en breve.
+命令管道被其他账户的程序占用，已拒绝发送命令。	La tubería de comandos es sostenida por el programa de otra cuenta; el comando no fue enviado.
+不认识的参数：{0}	Discusión desconocida: {0}
+运行 {0} --help 查看全部命令。	Ejecute {0} --help para ver todos los comandos.
+命令执行出错：	El comando falló: 
+{0} 没有在运行。	{0} no está funcionando.
+--profile 后面需要一个方案名。	--profile necesita un nombre de perfil.
+路径无效：{0}	Camino inválido: {0}
+提醒至少要有标题或正文。	Una notificación necesita un título o un cuerpo.
+{0} 后面缺少取值。	{0} requiere un valor.
+缺少参数，应为 {0} 之一。	Falta de argumentos; se espera uno de {0}.
+“{0}”不是有效的取值，应为 {1} 之一。	"{0}" no es un valor válido; se espera uno de {1}.
+多余的参数：{0}	argumento inesperado: {0}
+用法：	Usage: 
+--start [--profile <方案名>] [--wait] [--json]	--start [--profile <name>] [--wait] [--json]
+--screenshot [<路径>] [--json]	--screenshot [<path>] [--json]
+--notify [--title <标题>] [--body <正文>] [--level info|warn|error] [--sound] [--json]	--notify [--title <title>] [--body <text>] [--level info|warn|error] [--sound] [--json]
+用法：{0} [命令] [参数]	Usage: {0} [command] [options]
+控制正在运行的 ParaDesk（转发给主实例，在分身桌面里也能用）：	Controla el ParaDesk en ejecución (en adelante a la instancia principal; también funciona dentro del escritorio paralelo):
+查看当前状态。--json 输出机器可读的状态快照；没有在运行时退出码为 3。	Mostrar el estado actual. --json imprime una instantánea legible por máquina; código de salida 3 si ParaDesk no está funcionando.
+--start [--profile <方案名>] [--wait]	--start [--profile <name>] [--wait]
+启动或重新接入。--profile 先切换方案；--wait 等到 Windows 登录完成或失败（最多 100 秒）。环境未就绪返回 2，不请求提权。	Inicio o reajuste. --profile interruptores perfil primero; --wait espera para el registro de Windows o el fracaso (hasta 100 s). Devuelve 2 si no está listo; nunca pide elevación.
+收起画面，子会话继续运行。	Ocultar la ventana de escritorio paralela; la sesión del niño sigue funcionando.
+注销子会话（结束里面的所有程序），不弹确认框。	Cierra la sesión secundaria y todos sus programas sin pedir confirmación.
+仅查看：禁止用键鼠操作分身桌面。	Solo visual: bloque de teclado y entrada del ratón al escritorio paralelo.
+分身桌面窗口置顶。	Mantenga la ventana de escritorio paralela en la parte superior.
+录制。start 默认只录分身桌面窗口（画面没打开时返回 1）；要录显示器请加 --target monitor。	Grabación. iniciar registros sólo la ventana de escritorio paralela por defecto (salvo 1 si la vista no está abierta); añadir --target monitor para grabar un monitor.
+--screenshot [<路径>]	--screenshot [<path>]
+截取分身桌面画面并输出文件路径（画面没打开时返回 1）。路径可以相对当前目录，省略则存到录制输出目录；给出文件路径时覆盖同名文件，总是保存为 PNG。	Capturar la vista de escritorio paralela e imprimir la ruta del archivo (salir 1 si la vista no está abierta). La ruta puede ser relativa al directorio actual; si se omite, va a la carpeta de salida de grabación. Una ruta explícita del archivo sobrescribe un archivo existente; la imagen es siempre PNG.
+已发出退出请求，但 ParaDesk 在 60 秒内没有退出。	Pidió a ParaDesk que renunciara, pero no salió en 60 segundos.
+--notify [--title <标题>] [--body <正文>] [--level info|warn|error] [--sound]	--notify [--title <title>] [--body <text>] [--level info|warn|error] [--sound]
+弹出提醒。正文也可以直接写在命令后面。	Mostrar una notificación. El cuerpo también se puede administrar justo después del comando.
+唤起主窗口。	Sube la ventana principal.
+退出程序并等它真正退出（最多 60 秒）：录制先收尾，分身桌面只收起、子会话保留，不弹确认框。	Espera hasta 60 s a que ParaDesk se cierre. Finaliza las grabaciones y oculta el escritorio sin cerrar la sesión secundaria ni pedir confirmación.
+  以上命令都可以加 --json，输出机器可读的 JSON（纯 ASCII）。	 Todo lo anterior acepta --json para la salida JSON legible por máquina (ASCII pura).
+本地执行（不需要主实例）：	Comandos locales (no se necesita una instancia de ejecución):
+只读环境自检。就绪返回 0，未就绪返回 2。	Regresa 0 cuando esté listo, 2 de lo contrario.
+--diagbundle [<路径>]	--diagbundle [<path>]
+生成诊断包（zip），报告问题时附上。	Cree un paquete de diagnóstico (zip) para adjuntar a los informes de fallos.
+纯逻辑自检，几秒跑完。	Auto-prueba lógica pura; termina en segundos.
+本地化字典自检。	Diccionario de localización auto-prueba.
+子会话对话框守护自检。	Prueba del control de diálogos de la sesión secundaria.
+--rectest [秒数] [--monitor N]	--rectest [seconds] [--monitor N]
+录屏自检：真实录制一块显示器一段时间（默认主显示器、10 秒，可设 3~120 秒）。--monitor N 指定第 N 块显示器（从 1 起，与界面上的「显示器 N」一致）。	Grabación de auto-prueba: realmente registra un monitor por un tiempo (el monitor primario para 10 s por defecto; 3-120 s permitido). --monitor N toma monitor N (contando desde 1, como en "Monitor N" en la aplicación).
+录制内容自检：录一个已知画面并逐帧核对颜色。	Grabación de contenido autoprueba: registra un patrón conocido y verifica los colores del marco.
+显示本帮助。	Muéstrale esta ayuda.
+显示版本号。	Muestra la versión.
+界面启动参数：	Opciones de inicio de la UI:
+（不带参数）	(sin argumentos)
+打开主窗口；已经在运行则把它唤到前台。	Abra la ventana principal, o tráigala al frente si ya está corriendo.
+启动后只留在系统托盘（开机自启用）。	Comience en la bandeja del sistema solamente (utilizado para autostart).
+由开机自启项传入：在分身桌面里、或已经在运行时静默退出。	Pasado por la entrada de inicio de sesión: sale silenciosamente dentro del escritorio paralelo o cuando ParaDesk ya está funcionando.
+先等进程 <pid> 退出再启动（切换语言时内部使用）。	Espere a que el proceso se salga antes de comenzar (utilizado internamente al cambiar el idioma).
+退出码：	Códigos de salida:
+执行了但失败（原因见输出）	Rango pero falló (ver la salida)
+环境未就绪或系统不支持	Sistema no listo o no compatible
+ParaDesk 没有在运行	ParaDesk no está corriendo
+参数写错了	Discusiones inválidas
+参数名不区分大小写。	Los nombres de opción son insensibles.
+这是窗口程序：cmd 里直接运行不会等它结束，要拿退出码请用 start /wait；PowerShell 里把输出重定向或接管道即可。	Este es un programa GUI: cmd no lo espera, por lo que utilice start /wait para obtener el código de salida; en PowerShell, redirigir o pisar la salida.
+=== {0} v{1} 环境自检 ===	=== {0} v{1} control del medio ambiente ==
+(无)	(ninguno)
+分身桌面画面没有打开。命令行默认只录分身桌面；要录显示器请加 --target monitor。	La vista paralela de escritorio no está abierta. Desde la línea de comandos, la grabación captura sólo el escritorio paralelo por defecto; añadir --target monitor para grabar un monitor.
+已切换到方案「{0}」。窗口模式、声音与剪贴板要在下次启动或重新接入后生效。	Se ha cambiado al perfil «{0}». El modo de ventana, el audio y el portapapeles cambiarán al iniciar o reconectar el escritorio.
+程序正在退出。	ParaDesk está renunciando.
+录制目录所在磁盘只剩 {0}，空间不足，无法开始录制。	Sólo quedan {0} en la unidad de grabación, no suficiente espacio para empezar a grabar.
+录制目标已经不在了。	El objetivo de grabación ya no está disponible.
+录制提示：	Nota de grabación: 
+录制已分段保存，但下一段未能开始：	El segmento se salvó, pero el siguiente segmento no pudo comenzar: 
+录制中失去声音：	La grabación perdió su sonido: 
+磁盘空间不足（剩余 {0}），已停止录制。	Espacio de disco bajo ({0} izquierda) — se detuvo la grabación.
+录制目录所在磁盘只剩 {0}；低于 500 MB 时会自动停止录制。	Sólo quedan {0} en la unidad de grabación; la grabación se detiene automáticamente por debajo de 500 MB.
+自动录制未能开始：	La grabación automática no pudo comenzar: 
+已自动开始录制分身桌面。	Comenzó a grabar el escritorio paralelo automáticamente.
+当前没有在录制。	No grabando ahora mismo.
+{0}（{1}）	{0} ({1})
+未自动启动分身桌面：	El escritorio paralelo no se inició automáticamente: 
+ParaDesk 有新版本	Una nueva versión de ParaDesk está disponible
+新版本 {0} 已发布（当前 {1}）。下载：{2}	Versión {0} disponible (actual {1}). Descargar de {2}
+请在主窗口点「启动桌面」完成首次配置（需要一次管理员授权）。	Haga clic en Inicio de escritorio en la ventana principal para terminar la configuración por primera vez (necesita aprobación del administrador una vez).
+尚未完成首次配置：请在主窗口点「启动桌面」完成配置（需要一次管理员授权）。	La configuración no se hace por primera vez: haga clic en Iniciar el escritorio en la ventana principal para terminarlo (necesita aprobación del administrador una vez).
+分身桌面的画面正在关闭，请过几秒再启动。	La vista paralela del escritorio sigue cerrando. Intente comenzar de nuevo en unos segundos.
+已重新接入分身桌面。	Se adjuntó al escritorio paralelo.
+连接意外断开。	La conexión cayó inesperadamente.
+子会话已经结束。	La sesión secundaria ha finalizado.
+画面意外断开，正在重新接入（第 {0} 次）…	La vista cayó inesperadamente — retumbando (atempto {0})…
+自动重新接入未成功，已放弃：	El reajuste automático no funcionó y fue abandonado: 
+子会话仍在后台运行，可从托盘菜单「重新接入桌面」。	El escritorio sigue funcionando en el fondo — use Reattach de escritorio en el menú de bandejas.
+已撤销 ParaDesk 对系统所做的配置。	Los cambios de ParaDesk en el sistema han sido deshechos.
+已撤销配置，重启电脑后完全生效。	La configuración ha sido deshecha; reiniciar el PC para que tome pleno efecto.
+撤销未完成，详见日志。	El deshacer no terminó — ver el registro.
+系统配置或撤销正在进行中，请等它完成后再试。	La configuración del sistema o el deshacer ya está en progreso. Espere a que termine, luego vuelva a intentarlo.
+已截图：	Captura de Pantalla salvada: 
+截图失败：	Captura de pantalla falló: 
+截图失败，详见日志。	Captura de pantalla falló — ver el registro.
+没有可截图的目标。	No hay nada disponible para capturar.
+分身桌面画面没有打开，无法同步剪贴板。	La vista paralela del escritorio no está abierta, por lo que el portapapeles no puede ser sincronizado.
+推送/取回剪贴板只在「手动同步」剪贴板模式下可用，可在「输入与共享」页切换。	Para enviar o recibir el portapapeles, selecciona «Sincronización manual» en «Entrada y uso compartido».
+已把剪贴板推送到分身桌面。	Clipboard enviado al escritorio paralelo.
+已从分身桌面取回剪贴板。	Clipboard eclosionado desde el escritorio paralelo.
+正在连接	Conexión
+正在重新连接	Reconexión
+正在关闭	Cierre
+分身桌面：{0}	Paralela de escritorio: {0}
+；方案：{0}	; perfil: {0}
+；显示器：{0}（{1}×{2}）	; monitor: {0} ({1}×{2})
+；显示器：{0}	; monitor: {0}
+；仅查看	; vista solamente
+；录制已暂停	; grabación pausada
+；录制中	; grabación
+命令为空。	Comando vacío.
+ParaDesk 正在退出。	ParaDesk está renunciando.
+ParaDesk 已退出。	ParaDesk ha renunciado.
+主实例的界面线程不可用。	El hilo UI de la instancia de ejecución no está disponible.
+不认识的命令：{0}	Comando desconocido: {0}
+--profile 后面要跟方案名。	--profile necesita un nombre de perfil.
+没有名为「{0}」的方案。现有方案：{1}	No hay perfil llamado “{0}”. Perfiles: {1}
+分身桌面未能启动，详见日志。	El escritorio paralelo no comenzó — ver el registro.
+分身桌面已在运行。	El escritorio paralelo ya está funcionando.
+正在重新接入分身桌面。	Reagrupar el escritorio paralelo.
+正在启动分身桌面。	Comenzando el escritorio paralelo.
+分身桌面已连接。	El escritorio paralelo está conectado.
+分身桌面在连上之前被关闭了。	El escritorio paralelo se cerró antes de conectarse.
+连接失败：	La conexión falló: 
+画面已经是收起状态，分身桌面在后台运行。	La vista ya está oculta; el escritorio paralelo se ejecuta en el fondo.
+分身桌面没有在运行。	El escritorio paralelo no funciona.
+已收起画面，分身桌面在后台继续运行。	Vista oculta; el escritorio paralelo sigue funcionando en el fondo.
+已发出注销请求，分身桌面仍在关闭中。	Señalización solicitada; el escritorio paralelo sigue cerrando.
+已关闭分身桌面。	El escritorio paralelo está cerrado.
+用法：--view-only on|off|toggle	Usage: --view-only sobre la vida privada
+用法：--topmost on|off|toggle	Usage: --topmost sobre la vida privada
+已开启仅查看。	La vista está encendida.
+已开启窗口置顶。	Siempre está arriba.
+已关闭窗口置顶。	Siempre arriba está apagado.
+（画面没有打开，下次打开时生效。）	(La vista no está abierta; esto aplica la próxima vez que se abra.)
+--target 只能是 desktop 或 monitor。	--target debe ser de escritorio o monitor.
+录制已经是暂停状态。	La grabación ya se detuvo.
+录制没有暂停。	La grabación no se detiene.
+录制器暂时无法切换暂停状态，请稍后再试。	El grabador no puede pausar o reanudar ahora mismo; inténtelo de nuevo en breve.
+用法：--record start|stop|pause|resume|toggle [--target desktop|monitor]	Usage: --record start tapicestop sobre la vida eternaresisume intimidadtoggle [--target escritorio de vigilancia permanente]
+已经在录制中：{0}	Ya está grabando: {0}
+分身桌面画面没有打开，无法录制它。	La vista paralela del escritorio no está abierta, por lo que no se puede grabar.
+录制已保存：	Grabación guardada: 
+已请求结束录制，文件仍在收尾：	Stop requested; the file is still being finalized: 
+路径无效：	Camino inválido: 
+分身桌面画面没有打开，无法截图。	La vista paralela del escritorio no está abierta, así que no hay nada para capturar.
+截图超时，详见日志。	La captura de pantalla cronometrada fuera — ver el registro.
+--level 只能是 info、warn 或 error。	--level debe ser información, advertir o error.
+提醒内容为空：请用 --body 或第一个位置参数给出正文。	La notificación está vacía: pasar el texto con --body o como primer argumento.
+已发出提醒。	Notificación mostrada.
+已唤起主窗口。	La ventana principal trajo al frente.
+正在结束录制并退出 ParaDesk（分身桌面保留在后台）。	Terminando la grabación y renunciando a ParaDesk (el escritorio paralelo se queda en el fondo).
+ParaDesk 正在退出（分身桌面保留在后台）。	ParaDesk está renunciando (el escritorio paralelo permanece en el fondo).
+重启失败，程序继续运行。新的语言设置将在下次启动时生效。	No podía reiniciar, así que ParaDesk sigue funcionando. El nuevo idioma se aplica la próxima vez que comience.
+连接超时：可能停在了登录或证书确认，查看日志了解详情。	Conexion timed out: puede estar pegado en el inicio de sesión o un aviso de certificado. Vea el registro para detalles.
+登录分身桌面失败（错误码 {0}）：{1}	No podía firmar en el escritorio paralelo (error {0}): {1}
+用户名或密码不正确。	El nombre de usuario o contraseña es incorrecto.
+账户密码已过期，请先在主桌面修改密码。	La contraseña de la cuenta ha expirado. Cambiarlo en el escritorio principal primero.
+登录未完成，分身桌面停在了登录界面。	El registro no se ha completado; el escritorio paralelo está esperando en la pantalla de inicio de sesión.
+账户受限制（例如登录时段限制，或不允许空密码登录）。	La cuenta está restringida (por ejemplo, por horas de logotipo o contraseñas en blanco no están permitidas).
+账户要求先修改密码才能登录。	La cuenta debe cambiar su contraseña antes de que pueda iniciar sesión.
+登录被系统的会话仲裁打断。	El inicio de sesión fue interrumpido por el arbitraje de sesión de Windows.
+登录失败。	El registro falló.
+查看提醒(&N)	Ver &notificación
+截图(&P)	Capturar &pantalla
+暂停录制(&U)	&Pausar grabación
+继续录制(&U)	&Reanudar grabación
+有新提醒	Nueva notificación
+Ctrl+C 留给复制，请换一个	Ctrl+C está reservado para Copiar; prueba otro
+Ctrl+V 留给粘贴，请换一个	Ctrl+V está reservado para Paste; prueba otro
+Ctrl+X 留给剪切，请换一个	Ctrl+X está reservado para Cut; prueba otro
+Ctrl+Z 留给撤销，请换一个	Ctrl+Z está reservado para Undo; prueba otro
+Ctrl+Y 留给重做，请换一个	Ctrl+Y está reservado para Redo; prueba otro
+Ctrl+A 留给全选，请换一个	Ctrl+A está reservado para Seleccionar todo; probar otro
+Ctrl+S 留给保存，请换一个	Ctrl+S está reservado para Save; pruebe otro
+Ctrl+Space 留给输入法中英文切换，请换一个	Ctrl+Space está reservado para recortar el método de entrada; prueba otro
+Ctrl+Esc 留给开始菜单，请换一个	Ctrl+Esc está reservado para el menú Inicio; prueba otro
+Ctrl+Shift+Esc 留给任务管理器，请换一个	Ctrl+Shift+Esc está reservado para el Administrador de tareas; prueba otro
+Ctrl+Alt+Del 留给系统安全选项，请换一个	Ctrl+Alt+Del está reservado para la pantalla de seguridad de Windows; prueba otro
+Alt+F4 留给关闭窗口，请换一个	Alt+F4 está reservado para cerrar las ventanas; pruebe otro
+Alt+Tab 留给切换窗口，请换一个	Alt+Tab está reservado para cambiar ventanas; prueba otro
+Alt+Esc 留给切换窗口，请换一个	Alt+Esc está reservado para cambiar ventanas; prueba otro
+Alt+Space 留给窗口菜单，请换一个	Alt+Space está reservado para el menú de ventana; prueba otro
+Win+L 留给锁屏，请换一个	Win+L está reservado para bloquear el PC; probar otro
+Win+D 留给显示桌面，请换一个	Win+D está reservado para mostrar el escritorio; prueba otro
+Win+E 留给文件资源管理器，请换一个	Win+E está reservado para File Explorer; prueba otro
+Win+R 留给“运行”对话框，请换一个	Win+R está reservado para el diálogo Run; prueba otro
+Win+S 留给搜索，请换一个	Win+S está reservado para Búsqueda; prueba otro
+Win+V 留给剪贴板历史，请换一个	Win+V está reservado para la historia del portapapeles; prueba otro
+Win+Tab 留给任务视图，请换一个	Win+Tab está reservado para la vista de tareas; prueba otro
+Win+Space 留给切换输入法，请换一个	Win+Space está reservado para cambiar idiomas de entrada; prueba otro
+Win+Shift+S 留给截图工具，请换一个	Win+Shift+S está reservado para la herramienta Snipping; prueba otro
+{0} 会影响正常打字，请再配合 Ctrl / Alt / Win	{0} se interpondría en el modo de escribir; añadir Ctrl, Alt o Win
+音频设备不可用。	No hay dispositivo de audio disponible.
+中途失去声音：	El sonido se perdió en el medio: 
+该录制器已经用过一次，请新建一个再录制。	Esta grabadora ya se ha utilizado; crear una nueva para grabar de nuevo.
+录制目录所在磁盘只剩 {0}（至少需要 {1}），无法开始录制。	Sólo {0} está libre en la unidad de grabación (al menos {1} es necesario), por lo que la grabación no puede comenzar.
+录制目标没有产生画面（可能已最小化或被系统停止绘制）	El objetivo de captura no produjo marcos (puede ser minimizado, o Windows dejó de dibujarlo)
+录制中断：连续无法获取画面（显卡设备可能已丢失）。	Parada de grabación: los marcos repetidamente no pudieron ser capturados (el dispositivo gráfico puede haberse perdido).
+录制中断：目标尺寸变化后无法继续捕获画面。	Grabación parada: la captura no podía continuar después de que el objetivo fuera redimensionado.
+硬件编码器不接受该配置，已改用软件编码	El encoder de hardware rechazó esta configuración, por lo que se utilizó la codificación de software en su lugar
+保存截图超时，请稍后重试。	Hora de guardar la captura de pantalla — inténtelo de nuevo.
+截图保存路径无效：	Camino inválido de captura de pantalla: 
+无法覆盖截图文件 {0}（可能正被其它程序打开，或是只读文件）：	No podía reemplazar el archivo de captura de pantalla {0} (puede estar abierto en otro programa, o solo lectura): 
+录制与截图	Grabaciones y capturas
+系统 {0} (build {1})　子会话 {2}　监听器 {3}　架构 {4}	{0} (compilación {1})　Sesiones secundarias {2}　Escucha {3}　Arquitectura {4}
+{0}（在 {1} 上模拟运行，建议改用 arm64 版）	{0} (emulado en {1}; el arma64 construye funciona nativamente)
+知道了	Entendido
+来自分身桌面的提醒	Aviso del escritorio paralelo
+。热键 {0}	. Hotkey: {0}
+分身桌面里	En el escritorio paralelo
+登录后自动运行	Ejecutar al iniciar sesión
+工作目录（留空为用户主目录）	Carpeta de trabajo (en blanco para usar la carpeta personal)
+选择工作目录	Elegir carpeta de trabajo
+选择登录后自动运行的工作目录	Elija la carpeta de trabajo para Correr después de iniciar sesión
+工作目录不存在	Carpeta de trabajo no encontrada
+未能注册分身桌面里的守护程序	No podía registrar el ayudante dentro del escritorio paralelo
+登录后自动运行和保持唤醒都靠它执行，没注册时不会生效。详见日志。	Corre después de iniciar sesión y Mantener despierto ambos confían en él y no funcionarán sin ella. Vea el registro.
+保持唤醒	Mantener activo
+分身桌面的声音	Sonido del escritorio paralelo
+下次启动或重新接入时生效	Se aplica al iniciar o reconectar el escritorio
+在本机播放	Reproducir en este equipo
+静音	Silenciar
+留在分身桌面	Mantener en el escritorio paralelo
+截取分身桌面窗口；没开分身桌面时截取方案所在的显示器	Captura la ventana del escritorio paralelo. Si está cerrada, captura el monitor del perfil.
+{0} FPS（延时）	{0} FPS (cámara rápida)
+随分身桌面自动录制	Grabar mientras el escritorio paralelo esté activo
+自动分段	Dividir en segmentos
+不分段	No dividir
+每 {0} 分钟	Cada {0} minutos
+正在截图…	Capturando pantalla…
+打开文件	Abrir archivo
+打开所在文件夹	Mostrar en carpeta
+无法打开文件夹：	No podía abrir la carpeta: 
+文件已不存在：	El archivo ya no existe: 
+无法打开该文件：	No podía abrir el archivo: 
+暂停 / 继续录制	Pausar o reanudar la grabación
+收起分身桌面	Ocultar el escritorio paralelo
+把剪贴板发送到分身桌面	Enviar el portapapeles al escritorio paralelo
+从分身桌面取回剪贴板	Obtener el portapapeles del escritorio paralelo
+热键冲突，未保存	Conflicto de teclas calientes — no salvado
+{0} 与「{1}」冲突：两个动作不能共用一个组合。请换一个，或先清除那一项。	{0} conflictos con "{1}": dos acciones no pueden compartir una combinación. Escoge otro, o claro que uno primero.
+以下热键没注册上，组合可能已被其它程序占用，请换一个：{0}	Estos hotkeys no pudieron ser registrados, otro programa puede estar usando la combinación. Por favor, elija otro: {0}
+有热键占用了保留的组合键	Algunos hotkeys usan combinaciones reservadas
+以下热键占用了系统或常用程序在用的组合键：{0}	Estos hotkeys usan combinaciones que Windows o programas comunes confían en: {0}
+启动	Inicio
+启动时最小化到托盘	Iniciar minimizado en la bandeja del sistema
+程序启动后自动开启分身桌面	Abrir el escritorio paralelo al iniciar ParaDesk
+软件更新	Actualización de software
+立即更新	Actualizar ahora
+稍后	Más tarde
+安装包暂不可用	Instalador no disponible
+下载进度	Progreso de la descarga
+正在下载更新… {0}%	Descargando actualización… {0}%
+正在校验更新…	Verificando actualización…
+正在安装更新…	Instalando actualización…
+更新完成，当前版本 {0}	Actualización completada. Versión actual {0}.
+下载完成，等待桌面、录制或其他任务结束…	Descarga completa. Esperando a que terminen las sesiones, grabaciones u otras tareas…
+更新失败，请重试	Error de actualización. Inténtalo de nuevo.
+画面意外断开时自动重新接入	Reconectar automáticamente si se pierde la conexión
+关闭桌面前确认	Pedir confirmación antes de cerrar el escritorio
+关机时自动注销分身桌面	Cerrar la sesión del escritorio paralelo al apagar el equipo
+复制失败	Error al copiar
+重新检查	Volver a comprobar
+通常一两秒即可完成。	Esto normalmente lleva un segundo o dos.
+环境检查失败	El control del medio ambiente falló
+详见日志。	Mira el registro.
+导出诊断包	Exportar datos de diagnóstico
+正在生成…	Creando…
+正在生成诊断包…	Creando el paquete de diagnóstico…
+正在收集日志与环境信息。	Recopilación de troncos y información ambiental.
+生成诊断包失败	No podía crear el paquete de diagnóstico
+已生成诊断包	Diagnóstico creado
+系统配置	Configuración del sistema
+撤销系统配置	Deshacer la configuración del sistema
+撤销配置…	Deshacer configuración…
+将撤销 ParaDesk 对系统所做的配置：	Esto deshace los cambios que ParaDesk hizo al sistema:
+关闭 Windows 的子会话功能	Desactivar las sesiones secundarias de Windows
+关闭 Windows 的子会话功能（第一次配置前就已开启的保持不变）	Desactivar las sesiones secundarias de Windows, salvo si ya estaban habilitadas antes de la configuración inicial
+按第一次配置前记录的原值，恢复远程桌面监听器、防火墙规则、免密登录的凭据委派、「始终提示输入密码」和 TermService 启动类型	Restaurar el oyente de escritorio remoto, reglas de cortafuegos, delegación credencial para iniciar sesión sin contraseñas, “siempre se requiere contraseña” y el tipo de arranque de TermService a los valores registrados antes de la primera configuración
+如果没有第一次配置前的记录（例如由旧版本配置过），远程桌面监听器、防火墙规则、「始终提示输入密码」和 TermService 启动类型的原值无从得知，将保持不变，只删除 ParaDesk 写入的凭据委派条目；不需要远程桌面的话，可以在 Windows「设置 → 系统 → 远程桌面」里关闭。	Si no hay registro desde antes de la primera configuración (por ejemplo, una versión anterior hizo la configuración), el oyente remoto original, reglas de firewall, “Siempre rápida para contraseña” y el tipo de arranque de TermService son desconocidos y permanecen como son; sólo las entradas de la delegación credencial ParaDesk escribió son eliminados. Si usted no necesita escritorio remoto, apágalo en Windows Settings → Sistema → Escritorio remoto.
+移除分身桌面里的守护程序启动项	Eliminar la entrada de inicio del ayudante dentro del escritorio paralelo
+需要一次管理员授权。之后若还要使用分身桌面，需要重新配置并重启电脑。	Para usar el escritorio paralelo de nuevo después, tendrá que configurarlo de nuevo y reiniciar el PC.
+分身桌面正在运行，建议先关闭它，里面的程序会随配置撤销而无法继续使用。	El escritorio paralelo está funcionando. Cierra primero: los programas dentro no seguirán trabajando una vez que la configuración se deshaga.
+确定撤销吗？	¿Deshacerse ahora?
+正在撤销…	Deshacer…
+撤销配置未完成，详见日志：	El deshacer no terminó. 
+撤销配置完成	Deshacer completo
+打开日志查看器失败：	No podía abrir el visor de registro: 
+日志文件在：	El archivo de registro es en:
+检查更新	Buscar actualizaciones
+打开下载页	Abrir página de descarga
+正在检查…	Comprobando…
+检查更新失败	No se pudieron buscar actualizaciones
+发现新版本 {0}	Versión {0} disponible
+当前版本 {0}。点「打开下载页」前往 GitHub 下载。	Usted tiene {0}. Haga clic en Abrir la página de descarga para obtener de GitHub.
+已是最新版本	Ya tienes la última versión
+当前版本 {0}，GitHub 上最新发布为 {1}。	Usted tiene {0}; la última versión en GitHub es {1}.
+无法打开浏览器，请手动访问：	No podía abrir el navegador. Por favor visite:
+不接收你的键鼠操作；程序注入不受影响	Bloquea su entrada; la entrada automatizada todavía funciona
+收起后可修改，重新接入生效	Adjuntar a editar; se aplica cuando se reinicia.
+为分身桌面创建独立的浏览器配置	Cree un perfil de navegador separado para el escritorio paralelo.
+关闭会注销分身桌面并结束其中所有程序	Cerrar muestra el escritorio paralelo y termina todas las aplicaciones dentro.
+通常无需保存；登录失败时可手动设置	Normalmente innecesario; configura manualmente si el registro falla.
+将日志与环境信息导出到桌面，不包含保存的凭据	Exporta registros y detalles del entorno al escritorio; excluye las credenciales guardadas.
+启动第二个独立Windows桌面，共享当前账户与文件。	Inicia un segundo escritorio independiente de Windows con la misma cuenta y los mismos archivos.
+账户不变时，密码留空可沿用；更改账户需重新输入。	Deje la contraseña en blanco para mantenerla sólo si la cuenta no se cambia.
+使用 Windows 加密保存	Encriptado por Windows
+仅本机当前账户可解密；同账户程序仍可访问。	Sólo esta cuenta de Windows en este PC puede descifrarla; las aplicaciones que se ejecutan como usted todavía puede acceder a ella.
+首次登录可能需要一两分钟。	El primer registro puede tardar un minuto o dos.
+正在恢复连接，桌面里的程序继续运行。	Restaurar la conexión; las aplicaciones dentro siguen funcionando.
+桌面已就绪，主桌面键鼠不受影响。	Listo para usar; la entrada en el escritorio principal no se ve afectada.
+程序仍在运行，点「重新接入」恢复画面。	Las aplicaciones siguen funcionando. Reattach para mostrar el escritorio.
+点「启动桌面」即可开始。	Haga clic en Inicio de escritorio para comenzar.
+已创建方案「{0}」。	Perfil creado “{0}”.
+系统声音包含本机全部播放；麦克风需允许桌面应用访问。	El audio del sistema incluye toda la reproducción en este PC; el acceso al micrófono requiere permiso de aplicación de escritorio.
+账户已更改，请重新输入密码。	La cuenta cambió. Ingrese la contraseña de nuevo.
+设置未保存	Configuración sin guardar
+当前更改仅本次有效，请重试保存。	Los cambios solo se aplicarán a esta sesión. Intenta guardarlos de nuevo.
+重试保存	Volver a guardar
+程序位置	Ubicación del programa
+数据目录	Carpeta de datos
+复制诊断摘要	Copiar resumen de diagnóstico
+打开数据目录	Abrir carpeta de datos
+正在登录…	Iniciando sesión…
+登录中	Iniciando sesión
+已连接，等待 Windows 完成登录。若出现凭据窗口，请使用账户密码。	Conectado. Esperando el registro de Windows; utilice la contraseña de su cuenta si se solicita.
+已建立（桌面运行中）	Establecido (desktop running)
+正在准备录制…	Preparando grabación…
+正在保存录制…	Guardando grabación…
+录制已暂停	Grabación en pausa
+跟随窗口大小	Ajustar al tamaño de la ventana
+复制方案	Duplicar perfil
+重命名方案	Cambiar nombre del perfil
+方案名称	Nombre del perfil
+最多 60 个字符，名称不能重复。	Hasta 60 caracteres; los nombres deben ser únicos.
+请输入未使用的方案名称。	Introduzca un nombre de perfil único.
+子会话服务暂不可用。若刚完成配置，请保存工作后重启电脑。	Servicio de sesión secundaria no disponible. Si acabas de configurar el sistema, guarda tu trabajo y reinicia Windows.
+子会话通道不可用：	Transporte de la sesión secundaria no disponible: 
+。请查看诊断日志。	. Ver el registro de diagnóstico.
+RPC 服务不可用	Servicio RPC no disponible
+通道已存在	El transporte ya existe
+等待 100 秒仍未完成登录，请检查连接窗口或诊断日志。	El registro no se completó dentro de 100 segundos. Compruebe la ventana de conexión o el registro de diagnóstico.
+在选定的显示器上打开第二个 Windows 桌面，键鼠操作与主桌面互不干扰。	Abre un segundo escritorio de Windows en el monitor elegido, con entrada independiente del escritorio principal.
+共用账户和文件	Cuenta y archivos compartidos
+家庭版不支持。首次配置需管理员授权，日常使用无需提权。	No compatible con la edición Home.
+使用限制	Limitaciones
+启动选项	Opciones de inicio
+已保存凭据，使用 Windows 加密	Credenciales guardados con el cifrado de Windows
+临时隔离环境，关闭后内容会丢失。	Entorno aislado temporal; su contenido se pierde cuando está cerrado.
+启用时需要管理员授权并重启电脑。	La habilitación requiere la aprobación del administrador y un reinicio.
+录制帧率	Frecuencia de fotogramas
+录制码率	Tasa de bits
+工作目录	Carpeta de trabajo
+名称	Nombre
+筛选日志	Filtrar registro
+当前仅一块屏幕；用热键或「收起桌面」切回主桌面。	Un monitor está conectado. Utilice el hotkey o Ocultar escritorio para volver a su escritorio principal.
+点「启动桌面」自动配置，需要管理员授权。	Comience el escritorio aplica la configuración con aprobación del administrador.
+例如 wt -d C:\repo	e.g. wt -d C:\repo
+系统配置内容	Cambios en el sistema
+• 启用子会话、远程桌面监听器和服务自动启动\n• 必要时启用专用/域网络的远程桌面防火墙规则\n• 启用默认凭据委派，关闭「始终提示输入密码」\n• 关闭跨设备恢复，并抑制其在分身桌面中的错误提示	• Activar las sesiones secundarias, el agente de escucha de Escritorio remoto y el inicio automático del servicio\n• Si es necesario, activar las reglas de firewall de Escritorio remoto en redes privadas o de dominio\n• Permitir la delegación de credenciales predeterminadas y desactivar la solicitud obligatoria de contraseña\n• Desactivar Cross Device Resume y ocultar sus errores en el escritorio paralelo
+• 同时仅支持一个分身桌面\n• 剪贴板默认共享；浏览器需独立配置，可在“输入与共享”创建快捷方式\n• 重启前请保存分身桌面中的工作	• Solo un escritorio paralelo a la vez\n• El portapapeles se comparte por defecto. Crea un perfil de navegador aparte en «Entrada y uso compartido»\n• Guarda tu trabajo en el escritorio paralelo antes de reiniciar Windows
+日志级别	Nivel de registro
+关闭桌面超时，系统注销可能仍在进行。请查看日志。	Cierre el escritorio cronometrado. Windows puede todavía estar firmando fuera. Compruebe el registro.
+打开文件夹失败，详见日志。	No podía abrir la carpeta.
+当前方案：{0}	Perfil: {0}
+当前自动选择：{0}	Elegido automáticamente: {0}
+每次登录执行一次	Corre una vez por señal-in
+阻止睡眠和空闲锁屏	Previene el sueño y la cerradura de ocio
+收起或关闭时停止	Detiene cuando se separa o cierra
+意外退出可能损失最后一段	Una salida inesperada puede perder el último segmento
+未打开分身桌面时截取目标屏幕	Captura el monitor de destino cuando el escritorio no está abierto
+里面的程序继续运行	Los programas dentro siguen funcionando
+仅用于「手动同步」	Solo sincronización manual
+切换后会重启程序	Cambiar el idioma reinicia ParaDesk
+需搭配 Ctrl / Alt / Shift / Win；Backspace 清除。	Combinar con Ctrl / Alt / Shift / Win. Limpia el backspace.
+分身桌面使用当前 Windows 账户，共用软件和文件，不提供安全隔离。	El escritorio paralelo comparte la cuenta de Windows, los archivos y las aplicaciones. No proporciona aislamiento de seguridad.
+留空恢复默认名称。	Deja el campo vacío para restablecer el valor predeterminado.
+使用账户密码（非 PIN）。Microsoft 账户填写 MicrosoftAccount\邮箱。	Usa la contraseña de la cuenta en lugar del PIN. Para cuentas Microsoft, usa MicrosoftAccount\correo.
+• {0} 显示 / 收起分身桌面	• {0} mostrar / ocultar el escritorio paralelo
+• {0} 切换“仅查看”（锁住你的键鼠，防止误触）	• Vista de {0} toggle solamente (bloquea tu entrada para que no puedas perturbarlo)
+• {0} 开始 / 停止录制	• {0} de inicio / grabación parada
+• {0} 暂停 / 继续录制	• {0} pausa / reanudar la grabación
+• {0} 截图	• {0} tomar una captura de pantalla
+• {0} 收起分身桌面（里面的程序继续运行）	• {0} ocultar el escritorio paralelo (sus programas siguen funcionando)
+• {0} 把剪贴板发送到分身桌面	• {0} enviar el portapapeles al escritorio paralelo
+• {0} 从分身桌面取回剪贴板	• {0} recoger el portapapeles desde el escritorio paralelo
+• 还没有启用任何全局热键，可在「热键」页设置	• Aún no se han habilitado las teclas calientes globales - configurarlas en la página Hotkeys
+• 关闭主窗口只是收进托盘，程序继续在后台运行	• Cierre la ventana principal solo lo atornilla en la bandeja; la aplicación sigue funcionando
+登录 Windows 后自动在托盘运行	Correr en la bandeja cuando me inscribo a Windows
+默认开启仅查看	Activar el modo de solo lectura por defecto
+完成后立即启动分身桌面	Comience el escritorio paralelo cuando termine
+分身桌面已经在运行。	El escritorio paralelo ya está funcionando.
+暂时不能直接启动：{0}	Aún no se puede iniciar directamente: {0}
+启动分身桌面失败，详见日志。	No podía empezar el escritorio paralelo — ver el registro.
+确定清空日志吗？当前日志和上一份滚动日志（paradesk.log.1）都会被删除。	¿Despejar el registro? Tanto el registro actual como el anterior registro rodado (ParaDesk.log.1) serán eliminados.
+确定清除已保存的登录凭据吗？清除后立即生效，无法撤销。	¿Despejar las credenciales de registro guardadas? Esto tiene efecto inmediatamente y no se puede deshacer.
+请填写密码。	Ingrese una contraseña.
+「{0}」已经是另一块显示器的名字，请换一个。	"{0}" ya es el nombre de otro monitor. Por favor, elija un nombre diferente.
+生成诊断包失败：{0}	No podía crear el paquete de diagnóstico: {0}
+诊断包的保存位置无效：{0}	La ubicación para el paquete de diagnóstico no es válida: {0}
+目标位置已有同名的文件或文件夹，没有覆盖：{0}	Algo con ese nombre ya existe allí, por lo que no fue sobrescrito: {0}
+无法创建输出目录：{0}	No podía crear la carpeta de salida: {0}
+写入诊断包失败：{0}	No podía escribir el paquete de diagnóstico: {0}
+用法：ParaDesk.exe --diagbundle [<路径>]	Usage: ParaDesk.exe --diagbundle [egípate]
+检查更新时出错：{0}	Algo salió mal al revisar las actualizaciones: {0}
+无法解析 GitHub 的返回内容。	No pude entender la respuesta de GitHub.
+连接 GitHub 超时。	Hora de conectarse a GitHub.
+还没有发布任何版本。	Todavía no se ha publicado ninguna publicación.
+GitHub 暂时拒绝了请求（可能是请求过于频繁），请稍后再试。	GitHub rechazó la solicitud por ahora (posiblemente demasiadas solicitudes). Pruebe de nuevo más tarde.
+GitHub 返回了错误：HTTP {0}	GitHub regresó un error: HTTP {0}
+无法连接 GitHub：{0}	No pude llegar a GitHub: {0}
+备份配置前的系统状态（供撤销使用）	Retrocede el estado del sistema de pre-configuración (para deshacer)
+开放防火墙远程桌面规则（仅专用/域网络）	Abra las reglas del firewall de escritorio remoto (sólo redes privadas/dominio)
+移除旧版写入的 TERMSRV/*（它会把默认凭据放行给任何远程桌面服务器）	Eliminar TERMSRV/* escrito por versiones anteriores (acciona tus credenciales predeterminadas a cualquier servidor de escritorio remoto)
+关闭「始终提示输入密码」	Apague “Siempre el aviso de contraseña”
+子会话通道自检	Prueba del canal de sesión secundaria
+没有对系统做任何改动。	Nada cambió en el sistema.
+配置已完成，但没能记录配置前的系统状态。之后撤销配置时，只能撤销能确定是 ParaDesk 做的改动。	La configuración es completa, pero el estado del sistema desde antes de la configuración no pudo ser registrado. Un deshacer posterior sólo puede revertir los cambios conocidos por venir de ParaDesk.
+已有备份，保留第一次配置之前的状态	una copia de seguridad ya existe; mantener el estado desde antes de la primera configuración
+已有备份文件但无法读取，保留原文件不覆盖	un archivo de copia de seguridad existe pero no se puede leer; fue guardado, no sobrescrito
+备份文件：{0}	Archivo de copia de seguridad: {0}
+已有的备份来自另一台电脑，已改名为 {0}，重新记录本机的状态	la copia de seguridad existente vino de otro PC; fue renombrado a {0} y el estado de este PC fue registrado
+本机已有 ParaDesk 的配置，但找不到配置前的备份：此刻已是配置后的状态，不作为原状态记录；撤销时只撤销能确定是 ParaDesk 做的改动	ParaDesk ya ha configurado este PC, pero no hay copia de seguridad previa a la configuración: el estado actual es el configurado, por lo que no se registró como el original; undo sólo revertirá los cambios conocidos por venir de ParaDesk
+规则 {0} 对公共网络也生效，且已是启用状态（可能是旧版本或你自己启用的），未改动	La regla {0} también se aplica a las redes públicas y ya está habilitada (por una versión anterior o por usted); izquierda sin cambios
+没有需要启用的规则。上面已启用的规则让 3389 端口在公共网络上也开放；分身桌面用不到它们，不需要从别的电脑远程连这台机器的话，可以在「Windows Defender 防火墙 → 高级设置」里停用	Las reglas habilitadas arriba también abren el puerto 3389 en las redes públicas. El escritorio paralelo no las utiliza; si no se conecta a este PC de otros ordenadores, puede deshabilitarlos en Windows Defender Firewall → Ajustes avanzados
+子会话走本机回环，不依赖这些规则；这一步失败不影响分身桌面	La sesión secundaria usa la conexión local de bucle invertido y no depende de estas reglas. Un fallo en este paso no afecta al escritorio paralelo.
+白名单里另有 TERMSRV/*：它会把默认凭据放行给任何远程桌面服务器。分身桌面不需要它，如果不是你有意添加的，可以在组策略「允许委派默认凭据」里删掉	La lista de permisos también contiene TERMSRV/*, que da sus credenciales predeterminadas a cualquier servidor de escritorio remoto. El escritorio paralelo no lo necesita; si no lo añadiste a propósito, retírelo en el ajuste de políticas del grupo “Permitir delegar credenciales predeterminadas”
+规则 {0} 对公共网络也生效，跳过	La regla {0} también se aplica a las redes públicas; saltada
+规则 {0} 已是启用状态	La regla {0} ya está habilitada
+已启用规则 {0}	Regla {0}
+没有需要启用的规则：子会话走本机回环，不需要对外开放 3389 端口	No se necesita ninguna regla. La sesión secundaria usa la conexión local, por lo que no es necesario abrir el puerto 3389 a otros equipos.
+{0} 已在白名单中	{0} ya está en la lista de permisos
+已添加 {0}	Añadido {0}
+已删除条目 {0}	Entrada eliminada {0}
+删除失败，详见日志	no podía borrarlo — ver el registro
+无法创建策略键	no podía crear la clave de la política
+无法创建白名单键	no podía crear la llave de la lista de permisos
+无法打开注册表键	no podía abrir la clave del registro
+执行超时	timed out
+退出码 {0}	código de salida {0}
+服务无法停止（需重启电脑）	el servicio no se puede detener (reinicie el PC)
+查询防火墙规则失败	no podía cuestionar las reglas del cortafuegos
+规则名无效：{0}	nombre de regla inválido: {0}
+已有的备份来自另一台电脑，且无法改名；本次没有记录，撤销时只能尽力而为	la copia de seguridad existente vino de otro PC y no podía ser renombrado; nada se registró esta vez, por lo que el deshacer será el mejor esfuerzo
+恢复远程桌面监听器设置	Restaurar el sistema de escucha de escritorio remoto
+恢复防火墙远程桌面规则	Restaurar las reglas del firewall de escritorio remoto
+撤销凭据委派设置	Deshacer la configuración de la delegación credencial
+恢复「始终提示输入密码」设置	Restaurar el ajuste de “siempre el impulso de contraseña”
+恢复 TermService 启动类型	Restaurar el tipo de arranque TermService
+配置前就已开启，保持不变	Ya estaba antes de la configuración; izquierda sin cambios
+已是关闭状态	Ya me voy.
+配置前没能读到防火墙规则的状态，未改动	Los estados de la regla del cortafuegos no podían ser leídos antes de la configuración; izquierda sin cambios
+配置时没有启用过防火墙规则，无需恢复	La configuración no permitió ninguna regla de cortafuegos; nada para restaurar
+规则 {0} 已不在远程桌面规则组中，跳过	Regla {0} ya no está en el grupo de reglas de escritorio remoto; saltado
+规则 {0} 已是停用状态	La regla {0} ya está deshabilitada
+已停用规则 {0}	Regla {0}
+没有 ParaDesk 写入的条目	No hay entradas escritas por ParaDesk
+已删除空的策略键 {0}	Quitar la clave de la política vacía {0}
+{0}：备份里没有这一项，未改动	{0}: no en la copia de seguridad; izquierda sin cambios
+{0}：原值不是 DWORD，无法原样恢复，保持现状	{0}: el valor original no era un DWORD y no puede ser restaurado como-es; izquierdo sin cambios
+{0}：与配置前一致，无需改动	{0}: igual que antes de la configuración; no se necesita ningún cambio
+{0}：已删除（配置前不存在）	{0}: eliminado (no existía antes de la configuración)
+{0}：已删除	{0}: eliminado
+{0}：已恢复为 {1}	{0}: restaurado a {1}
+配置前的启动类型未知，未改动	El tipo de arranque antes de la configuración es desconocido; izquierda sin cambios
+与配置前一致（{0}），无需改动	Igual que antes de la configuración ({0}); no se necesita ningún cambio
+已恢复为 {0}	Restaurado a {0}
+自动（延迟启动）	Automático (comienzo retardado)
+手动启动	Manual
+禁止启动	Discapacitados
+撤销配置未完成	Deshacer incompleto
+有步骤没有完成，配置备份已保留，可以稍后重试。	Algunos pasos no terminaron, la copia de seguridad de la configuración se ha mantenido, así que puedes intentarlo de nuevo más tarde.
+有步骤没有完成，可以稍后重试。	Algunos pasos no terminaron, puedes intentarlo de nuevo más tarde.
+重启电脑后子会话功能才会完全关闭。	Las sesiones secundarias quedarán desactivadas tras reiniciar el equipo.
+配置备份文件无法读取，按没有备份处理。	El archivo de copia de seguridad de configuración no podía ser leído, así que fue tratado como desaparecido.
+配置备份来自另一台电脑，按没有备份处理。	La copia de seguridad de la configuración vino de otro PC, por lo que se trató como desaparecido.
+没有找到配置前的备份（可能由旧版本配置，或备份文件已被删除），只撤销能确定是 ParaDesk 做的改动。	No se encontró copia de seguridad previa a la configuración (una versión anterior puede haber hecho la configuración, o el archivo de copia de seguridad fue eliminado), por lo que sólo los cambios conocidos para venir de ParaDesk fueron deshecha.
+远程桌面监听器、防火墙远程桌面规则、「始终提示输入密码」、TermService 启动类型的原值无法确定，未改动。如果不需要远程桌面，可以在 Windows「设置 → 系统 → 远程桌面」里关闭。	Los valores originales del controlador de escritorio remoto, las reglas de firewall de escritorio remoto, “Siempre se requiere contraseña” y el tipo de arranque de TermService son desconocidos, por lo que se quedaron como están. Si no necesita escritorio remoto, apáguelo en Windows Settings → Sistema → Escritorio remoto.
+配置前的备份是在旧版本配置之后才建立的：子会话开关与凭据委派条目按 ParaDesk 写入的处理。	La copia de seguridad se creó después de que una versión anterior configurara el sistema. Por ello se atribuyeron a ParaDesk los ajustes de las sesiones secundarias y de la delegación de credenciales.
+这些远程桌面防火墙规则仍启用，且对公共网络也生效：{0}	Estas reglas de firewall de escritorio remoto todavía están habilitadas y también se aplican a las redes públicas: {0}
+帧率上限是在「画面」页单独设置的，未改动；需要时在那里改回 30 FPS。	La gorra de fotograma se fija por separado en la página Mostrar y se dejó sin cambios; volver a 30 FPS allí si es necesario.
+分身桌面守护程序的启动项与跨设备开关属于当前用户的设置，由 ParaDesk 主程序在撤销成功后清理。	La entrada de arranque del ayudante de escritorio paralelo y los conmutadores de dispositivos cruzados son ajustes por usuario; la aplicación ParaDesk los limpia después de un deshacer exitoso.
+桌面	Escritorio
+画面	Pantalla
+输入与共享	Entrada y uso compartido
+录制	Grabación
+热键	Atajos de teclado
+设置	Configuración
+诊断	Diagnóstico
+关于	Acerca de
+其他桌面	Otros escritorios
+录制设置	Ajustes de grabación
+环境检查	Comprobar el sistema
+日志与反馈	Registros y comentarios
+运行日志	Registro de actividad
+使用引导	Configuración guiada
+环境正常	Sistema compatible
+有未通过项	Algunas comprobaciones han fallado
+分身桌面运行中	Escritorio en ejecución
+已收起（后台运行中）	Oculto (en segundo plano)
+尚未就绪	No disponible
+未启动	Sin iniciar
+正在连接…	Conectando…
+正在重连…	Reconectando…
+运行中	En ejecución
+连接中	Conectando
+重连中	Reconectando
+后台	En segundo plano
+需配置	Configuración necesaria
+就绪	Listo
+运行时长	Tiempo activo
+分辨率	Resolución
+显示位置	Ubicación
+会话 ID	Id. de sesión
+首次配置	Configuración inicial
+启动桌面	Iniciar escritorio
+收起桌面	Ocultar escritorio
+重新接入	Reconectar
+关闭桌面	Cerrar escritorio
+识别屏幕	Identificar
+方案	Perfil
+窗口模式	Modo de ventana
+缩放	Escala
+仅查看	Solo lectura
+窗口置顶	Siempre visible
+剪贴板	Portapapeles
+浏览器隔离	Aislamiento del navegador
+沙盒桌面	Escritorio aislado
+屏幕录制	Grabación de pantalla
+录制目标	Origen de la captura
+音频来源	Fuente de audio
+画质	Calidad
+录制鼠标指针	Capturar el cursor
+保存位置	Guardar en
+开始录制	Iniciar grabación
+停止录制	Detener grabación
+正在录制	Grabando
+未在录制	Sin grabar
+不录音频	Sin audio
+系统声音	Audio del sistema
+麦克风	Micrófono
+系统声音 + 麦克风	Audio del sistema y micrófono
+帧率上限	Límite de FPS
+全局热键	Atajos globales
+开机自动启动	Iniciar con Windows
+登录 Windows 后自动运行 ParaDesk。	Iniciar ParaDesk al iniciar sesión en Windows.
+关闭主窗口时最小化到托盘	Minimizar a la bandeja del sistema al cerrar
+登录凭据	Credenciales
+打开文件夹	Abrir carpeta
+更改…	Cambiar…
+管理…	Administrar…
+语言	Idioma
+正在配置…	Configurando…
+重新配置	Volver a configurar
+暂停	Pausar
+继续	Reanudar
+截图	Captura de pantalla
+刷新目标列表	Actualizar lista de orígenes
+另存为新方案	Guardar como perfil nuevo
+删除当前方案	Eliminar este perfil
+查看日志	Ver registros
+打开日志文件夹	Abrir carpeta de registros
+重新查看引导	Volver a ver la guía
+创建快捷方式…	Crear acceso directo…
+启动沙盒桌面	Iniciar escritorio aislado
+沙盒运行中	Entorno aislado activo
+发送到分身桌面	Enviar al escritorio
+从分身桌面取回	Obtener del escritorio
+上一步	Atrás
+下一步	Siguiente
+跳过	Omitir
+开始使用	Comenzar
+确定	Aceptar
+取消	Cancelar
+关闭	Cerrar
+复制全部	Copiar todo
+清空日志	Borrar registro
+自动滚动	Desplazamiento automático
+筛选关键字…	Filtrar…
+全部级别	Todos los niveles
+仅 ERROR	Solo errores
+共享（默认）	Compartido (predeterminado)
+手动同步	Sincronización manual
+不共享	No compartido
+跟随显示器	Ajustar al monitor
+全屏钉在该显示器	Pantalla completa en ese monitor
+可缩放窗口	Ventana ajustable
+悬浮小窗（画中画）	Ventana flotante (PiP)
+自动（跟随显示器）	Automático (según monitor)
+跟随系统 / Auto	Según el sistema
+简体中文	简体中文
+English	English
+打开主界面(&O)	&Abrir
+启动桌面(&S)	&Iniciar escritorio
+重新接入桌面(&S)	&Reconectar escritorio
+收起（后台保持运行）(&H)	&Ocultar (seguir ejecutando)
+关闭桌面(&C)	&Cerrar escritorio
+仅查看（不响应我的键鼠）(&V)	&Solo lectura
+窗口置顶(&T)	Siempre &visible
+开始录制(&R)	Iniciar &grabación
+停止录制(&R)	Detener &grabación
+识别屏幕(&I)	Identificar &pantallas
+退出(&X)	S&alir
+ParaDesk 分身桌面	ParaDesk
+正在检查环境…	Comprobando el sistema…
+按窗口录制才能拍到分身桌面	Sólo la captura de la ventana puede grabar el escritorio paralelo
+显示 / 收起分身桌面	Mostrar u ocultar el escritorio paralelo
+切换「仅查看」	Alternar el modo de solo lectura
+开始 / 停止录制	Iniciar o detener la grabación
+点击输入框后直接按组合键	Haga clic en un campo, luego pulse la combinación
+INFO 以上	INFO y superiores
+WARN 以上	WARN y superiores
+欢迎使用 ParaDesk	Te damos la bienvenida a ParaDesk
+给你的电脑开一个分身	Un segundo escritorio en tu PC
+需要 Windows 专业版及以上	Se necesita Windows Pro o superior
+选择显示位置	Elige dónde mostrarlo
+准备就绪	Todo listo
+常用操作	Uso diario
+版本 	Versión 
+跟随	Ajustar
+所有前置条件均已满足。	Se cumplen todos los requisitos.
+无法开始录制	No se pudo iniciar la grabación
+录制已开始	Grabación iniciada
+文件将保存到 	El archivo se guardará en 
+截图失败	Error de captura
+已截图	Captura guardada
+录制完成	Grabación terminada
+录制未成功	La grabación no terminó
+有热键注册失败	No se pudo registrar un atajo
+热键已生效	Atajos activos
+第 {0} / {1} 步	Paso {0} de {1}
+这台电脑无法使用分身桌面	Este PC no puede ejecutar un escritorio paralelo
+全部就绪	Todo listo.
+有几项需要配置	Algunas cosas necesitan configurar
+配置完成	Configuración completa
+需要重启电脑	Se requiere un reinicio
+（暂无日志）	(sin registro todavía)
+读取日志失败：	No podía leer el registro: 
+已复制到剪贴板	Copiado al portapapeles
+未设置	Sin asignar
+请至少配合 Ctrl / Alt / Shift / Win	Agregar al menos Ctrl / Alt / Shift / Win
+点击后按下组合键；按 Backspace 或 Delete 清除	Haga clic, luego presione la combinación; Backspace o Eliminar lo aclara
+账户	Cuenta
+密码	Contraseña
+清除已保存	Borrar datos guardados
+显示器	Monitor
+窗口	Ventana
+主屏	principal
+（主屏）	 (principal)
+显示器 {0}	Monitor {0}
+显示器 {0}: {1}  {2}×{3}{4}	Monitor {0}: {1}  {2}×{3}{4}
+未知显示器	Monitor desconocido
+未检测到显示器	No se detectan monitores
+未检测到可用显示器。	No se encontró ningún monitor usable.
+（分身桌面）	 (paralela de escritorio)
+系统不支持创建快捷方式。	Este sistema no puede crear atajos.
+在分身桌面里使用的独立浏览器配置，可与主桌面同时运行	Un perfil de navegador separado para el escritorio paralelo, capaz de funcionar junto al principal
+Windows 家庭版不支持子会话，请使用专业版及以上，或改用虚拟机桌面。	Windows Home no admite sesiones secundarias. Usa la edición Pro o superior, o una máquina virtual.
+请在主桌面上运行本程序（当前似乎在分身桌面内）。	Ejecute este programa en el escritorio principal — parece que estás dentro del escritorio paralelo.
+系统缺少远程桌面客户端控件，无法运行。	El control remoto del cliente de Escritorio está desaparecido, así que esto no puede funcionar.
+环境尚未就绪。	El ambiente aún no está listo.
+环境检查未通过。	El control del medio ambiente no pasó.
+通道可用	Canal disponible
+拒绝访问	Acceso denegado
+错误码 0x	Código de error 0x
+Windows 版本	Edición de Windows
+家庭版不支持子会话功能	La edición Home no admite sesiones secundarias
+远程桌面客户端控件	Control remoto del cliente de escritorio
+已就绪	Listo
+系统组件缺失，无法运行	Componente de sistema desaparecido - no puede funcionar
+子会话功能	Sesiones secundarias
+远程桌面监听器	Agente de escucha de Escritorio remoto
+远程桌面服务	Servicio de Escritorio remoto
+未运行	Detenido
+子会话通道	Canal de sesión secundaria
+可用	Disponible
+屏幕捕获（录制）	Captura de pantalla (grabación)
+支持	Compatible
+需要 Windows 10 1903 或更高版本	Requiere Windows 10 1903 o posterior
+详见上方列表。	Vea la lista anterior.
+已启用	Activado
+未启用	Desactivado
+Windows 家庭版不含子会话功能，需要专业版及以上。分身桌面与沙盒桌面都用不了，录制和截图仍可正常使用。	Windows Home no admite sesiones secundarias. Se necesita Pro o superior. El escritorio paralelo y el aislado no están disponibles, pero puedes grabar y hacer capturas.
+Windows 家庭版不含沙盒功能，需专业版及以上。	Windows Home no tiene Sandbox — Pro o superior es necesario.
+系统未启用「Windows 沙盒」功能，可在「启用或关闭 Windows 功能」中开启（需重启）。	Windows Sandbox no está habilitado. Enciende en “Turn funciones de Windows encendido o apagado” (necesita un reinicio).
+启动沙盒失败：	No podía empezar la caja de arena: 
+沙盒桌面已在运行。	El escritorio de la caja de arena ya está funcionando.
+关闭沙盒后，其中的内容会全部丢失。	Todo en la caja de arena se pierde cuando se cierra.
+共享文件夹（可读写）：	Carpeta compartida (read/write):
+确定启动吗？	¿Empezar?
+首次启动需要一点时间。	El primer lanzamiento toma un momento.
+正在启动沙盒…	Comenzando sandbox…
+请先关闭沙盒报错窗口，再重试。	Cierra la ventana de error de la caja de arena, y luego vuelve a intentarlo.
+Windows 沙盒启动超时。	Windows Sandbox cronometrados mientras comienzan.
+Windows 沙盒启动失败，错误代码 {0}。	Windows Sandbox no comenzó, código de error {0}.
+请在 BIOS/UEFI 中开启 CPU 虚拟化。	Activa la virtualización de CPU en BIOS/UEFI.
+内存不足，请关闭一些程序后重试。	No hay suficiente memoria. Cierra algunas aplicaciones e intenta de nuevo.
+正在连接分身桌面……	Conectarse al escritorio paralelo…
+启动失败：	No podía empezar: 
+连接失败	La conexión falló
+连接中断，正在自动重连…（第 {0}/{1} 次）	Conexión perdida, reconexión… (tempt {0} de {1})
+分身桌面被另一个连接接管了。系统同一时间只允许一个子会话。	Otra conexión ha tomado el control del escritorio paralelo. Windows solo permite una sesión secundaria a la vez.
+分身桌面已注销。	El escritorio paralelo fue firmado.
+本地主动断开。	Desconectado localmente.
+已在分身桌面内注销。	Se registró desde el interior del escritorio paralelo.
+会话被系统结束。	El sistema terminó el período de sesiones.
+连接超时。	La conexión se fijó.
+安全数据无效。	Datos de seguridad inválidos.
+本地回环的证书校验失败，子会话无法建立。	La validación del certificado de devolución falló, por lo que la sesión del niño no puede ser creada.
+登录失败：账户凭据被拒绝。	Falló el registro: las credenciales de la cuenta fueron rechazadas.
+连接被关闭。	La conexión estaba cerrada.
+凭据委派被组策略禁止，无法自动登录分身桌面。	La política de grupo bloquea la delegación credencial, por lo que el escritorio paralelo no puede firmar automáticamente.
+未能连接到分身桌面。常见原因：	No podía conectarse al escritorio paralelo. Causas comunes:
+2. 账户无密码或仅用 Windows Hello —— 请为账户设置密码；	2. La cuenta no tiene contraseña, o utiliza Windows Hello solamente — establecer una contraseña;
+3. 企业策略禁用了凭据委派；	3. La delegación de las políticas institucionales desactiva la credencial;
+4. 「手机连接」等组件与子会话冲突。	4. Componentes como Enlace Móvil interfieren con las sesiones secundarias.
+分身桌面仍在运行	El escritorio paralelo sigue funcionando
+正在关闭分身桌面，请稍候…	Cierre el escritorio paralelo, por favor espere…
+关闭后，分身桌面里的所有程序都会结束。	El cierre termina cada programa en el escritorio paralelo.
+如需保留程序运行，请使用「收起」。	Para mantener los programas funcionando, use Hide en su lugar.
+确定关闭吗？	¿Cerrarla?
+关闭桌面失败，详见日志。	No podía cerrar el escritorio - ver el registro.
+确定退出吗？	¿De todas formas no?
+分身桌面	Escritorio paralelo
+已开启仅查看：你的键鼠不会作用到分身桌面。	La vista sólo está en: el teclado y el ratón no alcanzarán el escritorio paralelo.
+已关闭仅查看。	La vista está apagada.
+显示器已变化，自动套用方案「{0}」。	La disposición de las pantallas ha cambiado. Se ha aplicado el perfil «{0}».
+分身桌面已移动到 {0}。	El escritorio paralelo se trasladó a {0}.
+界面初始化失败，详见日志：	La interfaz no comenzó — ver el registro: 
+日志：	Iniciar sesión: 
+已经在录制中。	Ya estoy grabando.
+未选择录制目标。	No hay objetivo de captura seleccionado.
+未选择截图目标。	No se ha seleccionado ningún objetivo de captura de pantalla.
+当前系统不支持屏幕捕获（需要 Windows 10 1903 或更高版本）。	Este sistema no admite captura de pantalla (Windows 10 1903 o posterior es necesario).
+无法捕获该目标（窗口可能已关闭）。	No se puede capturar ese objetivo — la ventana puede haber cerrado.
+显卡设备初始化失败，无法录制。	El dispositivo gráfico no pudo inicializar, así que la grabación no puede comenzar.
+显卡设备初始化失败。	El dispositivo gráfico no pudo inicializar.
+目标尺寸无效。	El tamaño del objetivo es inválido.
+等待画面超时，请稍后重试。	Tiempo de espera para un marco — inténtelo de nuevo.
+启动录制失败：	No podía empezar a grabar: 
+编码器不接受该配置：	El encoder rechazó esta configuración: 
+录制失败：	La grabación falló: 
+未命名录制	Grabación sin título
+未命名截图	Captura de pantalla sin título
+录制中	Grabación
+录制中的目标：	Grabación: 
+请先选择录制目标。	Elige un objetivo de captura primero.
+选择录制文件的保存位置	Elige dónde se guardan las grabaciones
+无法使用该文件夹：	Esa carpeta no se puede utilizar: 
+没有可录制的目标。	No hay nada disponible para grabar.
+开始录制：	La grabación comenzó: 
+录制完成（{0}）	Grabación terminada ({0})
+录制未成功：	La grabación no terminó: 
+录制已暂停（暂停时长不计入视频）	Grabación pausada – tiempo pausado no está incluido en el vídeo
+录制已恢复	Continuación de la grabación
+正在结束录制…	Terminando la grabación…
+正在完成录制文件，请稍候…	Finalizando el archivo de vídeo, por favor espere…
+正在录制中。退出前需要先结束录制并完成文件收尾，否则视频将无法播放。	Hay que parar y terminar antes de dejar de grabar, o el video no se reproducirá.
+确定现在结束录制并退出吗？	¿Dejar de grabar y dejar de grabar ahora?
+音频不可用，本次为无声录制：	Audio no está disponible; grabación sin sonido: 
+找不到默认播放设备。	No se encuentra ningún dispositivo de reproducción predeterminado.
+找不到麦克风设备。	No hay micrófono encontrado.
+无法打开音频设备（0x{0}）。	No podía abrir el dispositivo de audio (0x{0}).
+系统拒绝访问麦克风，请在隐私设置中允许桌面应用使用麦克风。	Se negó el acceso al micrófono. Permita que las aplicaciones de escritorio usen el micrófono en la configuración de privacidad.
+音频设备不支持所需格式（0x{0}）。	El dispositivo de audio no admite el formato requerido (0x{0}).
+无法获取音频采集接口。	No pude obtener la interfaz de captura de audio.
+音频流无法启动（0x{0}）。	El flujo de audio no pudo comenzar (0x{0}).
+启动音频采集失败：	No podía empezar la captura de audio: 
+{0}采集中断：	Parada de captura de {0}: 
+{0}设备已失效（可能被拔出或切换了默认设备）	El dispositivo {0} se convirtió en inválido (sin rotura, o el dispositivo predeterminado cambió)
+{0}设备未初始化	El dispositivo {0} no está inicializado
+{0}设备已被独占占用	El dispositivo {0} se mantiene exclusivamente por otra aplicación
+{0}采集失败（{1} 0x{2}）	Falló la captura de {0} ({1} 0x{2})
+跟随显示器（{0}）	Monitor de coincidencia ({0})
+原生	nativo
+（该屏未报告支持）	(no not reported as supported)
+（系统默认）	 (por defecto del sistema)
+帧率上限已设为 {0} FPS。{1}。	Capa de velocidad de marco fijado a {0} FPS. {1}.
+设置帧率失败（可能未获得管理员授权）。	No se pudo establecer la tasa de marco — la aprobación del administrador puede no haber sido concedida.
+修改后需重启电脑生效	toma efecto después de un reinicio
+设置开机自启失败，详见日志。	No podía cambiar la configuración de arranque en marcha — ver el registro.
+确定删除方案「{0}」吗？	¿Eliminar el perfil «{0}»?
+配置完成，现在可以启动桌面了。	Configuración completa — puede comenzar el escritorio ahora.
+配置已写入，请重启电脑后再启动桌面。	Los ajustes están escritos; reiniciar el PC antes de comenzar el escritorio.
+已取消（未获得管理员授权）。	Cancelada — la aprobación del administrador no se concedió.
+配置未完成，详见日志。	La configuración no terminó — ver el registro.
+配置未完成，详见日志：	La configuración no terminó. Vea el registro: 
+推送剪贴板失败，详见日志。	No podía enviar el portapapeles — ver el registro.
+取回剪贴板失败，详见日志。	No pude coger el portapapeles — ver el registro.
+未检测到 Edge 或 Chrome。	Ni Edge ni Chrome fue encontrado.
+未能创建任何快捷方式：	No se pueden crear atajos:
+已在桌面创建以下快捷方式：	Estos atajos fueron creados en el escritorio:
+使用独立配置，可与主桌面的浏览器同时运行。	Utiliza su propio perfil y puede funcionar junto al navegador principal de escritorio.
+请在分身桌面中打开。	Ábrelo dentro del escritorio paralelo.
+以下未能创建：	No se pueden crear estos:
+点击选择分身桌面显示的位置	Haga clic para elegir dónde aparece el escritorio paralelo
+已收起（后台运行）	Oculto (correo en segundo plano)
+（无匹配内容）	(Nada coincide)
+{0} / {1} 行	{0} de {1} líneas
+清空失败：	No podía aclararlo: 
+目标显示器	Monitor de destino
+自动	Automático
+默认 30 FPS。需要管理员授权，重启电脑后生效。	30 FPS por defecto. Necesita aprobación del administrador y reiniciar.
+修复	Reparar
+系统组件缺失，无法修复	Componente de sistema desaparecido - no se puede fijar
+重命名	Cambiar nombre
+重命名显示器	Cambiar nombre del monitor
+例如：左侧竖屏	por ejemplo, retrato izquierdo
+{0}　{1}×{2}{3}	{0}　{1}×{2}{3}
+　主屏	primaria
+这块显示器已断开，插回后才能改名。	Ese monitor está desconectado — enchufe de nuevo para renombrarlo.
+自动（现在是 {0}）	Automático (actualmente {0})
+{0}（{1}×{2}）	{0} ({1}×{2})
+{0}（{1}×{2}，主屏）	{0} ({1}×{2}, primaria)
+{0} 已断开，画面暂时放在 {1}；插回后会自动回到原屏。	{0} está desconectado, por lo que la vista se encuentra en {1} por ahora; vuelve automáticamente cuando la conecta de nuevo.
+{0}（已断开）	{0} (desconectado)
+{0} 已断开。	{0} está desconectado.
+全局设置	En todo el sistema
+（超出目标屏的 {0}Hz）	 (Más allá de la pantalla del objetivo {0}Hz)
+目标屏刷新率	la tasa de actualización de la pantalla del objetivo
+{0} FPS（当前整机设置）	{0} FPS (establecimiento actual en todo el sistema)
+应用	Aplicar
+首次使用需要配置 Windows 子会话，需要一次管理员授权。	El primer uso requiere configurar las sesiones secundarias de Windows, con la aprobación de un administrador.
+现在配置吗？	¿Configurar ahora?
+默认桌面	Escritorio predeterminado
+新建方案	Perfil nuevo
+启用子会话	Activar sesiones secundarias
+启用远程桌面监听器	Permite el oyente de escritorio remoto
+允许委派默认凭据（免除重复输入密码）	Permitir delegar las credenciales predeterminadas (sin repetidos avisos de contraseña)
+TermService 设为自动启动	Establecer TermService para empezar automáticamente
+重启 TermService	Restart TermService
+清理无效的映像劫持项	Eliminar la entrada ineficaz de imagen-hijack
+成功	OK
+失败: 	falló: 
+异常: 	excepción: 
+配置失败	La configuración falló
+设置已全部写入，但子会话监听器需要重启电脑后才会启动。	Todo estaba escrito, pero el oyente de la sesión secundaria sólo comienza después de un reinicio.
+请重启电脑，然后直接启动桌面（无需再次配置）。	Reiniciar el PC, entonces sólo comenzar el escritorio - no hay necesidad de ejecutar la configuración de nuevo.
+详细信息：	Detalles:
+沙盒仍在处理中，退出后会在后台继续，请勿关机。重新打开 ParaDesk 可查看进度。	El trabajo de Sandbox sigue funcionando. Continúa en el fondo después de salir, así que no apagues el PC. Reabrir ParaDesk para ver su progreso.
+沙盒处理进度	Avance de la caja de arena
+正在等待沙盒窗口出现…	Esperando la ventana de Sandbox…
+等待管理员授权…	Esperando la aprobación del administrador…
+已用时 {0}	Tiempo transcurrido {0}
+第 {0} 项，共 {1} 项：{2}	Tareas {0} de {1}: {2}
+修复系统组件	Componentes del sistema de reparación
+检查系统文件	Verificación de archivos del sistema
+移除沙盒功能	Remoción de la función Sandbox
+正在处理…	Trabajando…
+重启电脑	Reiniciar equipo
+继续修复	Continuar reparación
+正在启用沙盒功能，请勿关机。	Activando el entorno aislado. No apagues el equipo.
+正在修复系统组件，可能需要 10–30 分钟，请勿关机。	Reparación de componentes del sistema. Esto puede tomar 10 a 30 minutos. No apague el PC.
+沙盒修复：请先重启电脑，完成系统更新。	Reparación de sandbox: reiniciar el PC primero para terminar las actualizaciones del sistema.
+沙盒修复 1/3：修复系统组件。	Reparación de la caja de arena 1/3: componentes del sistema de reparación.
+沙盒修复 1/3 已完成，请重启电脑。	Reparación de la caja de arena 1/3 se hace. reiniciar el PC.
+沙盒修复 2/3：重新启用沙盒功能。	Reparación de la caja 2/3: vuelva a encender Sandbox.
+沙盒功能已就绪，请启动一次确认。	El entorno aislado está listo. Inícialo para comprobarlo.
+需要先重启电脑，完成系统更新。	El PC necesita un reinicio primero para terminar las actualizaciones del sistema.
+系统组件已修复，需要重启电脑后继续。	Los componentes del sistema se reparan. Reinicie el PC para continuar.
+请先保存工作。重启并登录后会自动打开 ParaDesk。	Guarda tu trabajo primero. ParaDesk se abre automáticamente después de reiniciar y iniciar sesión.
+现在重启吗？	¿Reiniciar ahora?
+无法重启，请手动重启电脑：	No podía reiniciar. Por favor reinicie el PC usted mismo:
+ParaDesk 可以引导你修复：	ParaDesk puede guiarle a través de una reparación:
+1. 修复系统组件（10–30 分钟，需要联网）	1. Componentes del sistema de reparación (10-30 minutos, necesita internet)
+2. 重启后重新启用沙盒功能	2. Reinicie, luego vuelva a encender Sandbox
+3. 再次重启后启动沙盒确认	3. Reinicie de nuevo, luego comience la caja de arena para comprobar
+现在开始吗？	¿Empezar ahora?
+将修复系统组件，需要管理员授权和联网，可能需要 10–30 分钟。	Esto repara los componentes del sistema. Necesita aprobación de administrador e Internet, y puede tomar 10–30 minutos.
+系统组件修复失败。请检查网络并安装 Windows 更新后重试。	No pudieron reparar componentes del sistema. Compruebe su conexión, instalar actualizaciones de Windows, e inténtelo de nuevo.
+如果仍无法解决，需要重新安装 Windows 系统文件。Windows 11 可在「设置 → 系统 → 恢复」的「使用 Windows 更新修复问题」中操作，会保留应用和文件；没有该选项时，请使用 Windows 安装介质。	Si eso no ayuda, los archivos del sistema de Windows necesitan reinstalar. En Windows 11, utilice “Problemas de archivo usando Windows Update” en Ajustes → Sistema → Recuperación, que mantiene sus aplicaciones y archivos. Si no ve esa opción, use los medios de instalación de Windows.
+现在打开恢复设置吗？	¿Configuración de recuperación abierta ahora?
+沙盒组件已修复，请重启电脑后继续。	Los componentes de Sandbox se reparan. Reinicie el PC para continuar.
+沙盒修复失败，详见日志。	La reparación de sandbox falló — ver el registro.
+启用沙盒功能	Enable Sandbox
+启用 Windows 沙盒需要管理员授权，完成后需重启电脑。	Permitir Windows Sandbox necesita aprobación del administrador y reiniciar.
+现在启用吗？	¿Lo puedes hacer ahora?
+沙盒功能已启用，重启电脑后即可使用。	Sandbox está habilitado. reiniciar el PC para comenzar a utilizarlo.
+启用沙盒功能失败，详见日志。	No podía activar Sandbox — ver el registro.
+同时会关闭「跨设备恢复」，并拦截它在分身桌面中的错误框。	También apaga Cross Device Resume y bloquea su diálogo de error en el escritorio paralelo.
+启动桌面时自动启用	Activado cuando se inicia el escritorio
+启动桌面时自动启动	Comenzó cuando se inicia el escritorio
+重新配置系统	Volver a configurar el sistema
+打开凭据对话框失败，详见日志。	No podía abrir el diálogo de credenciales — ver el registro.
+请填写账户名。	Introduzca un nombre de cuenta.
+保存失败，详见日志。	Guardar fallido — ver el registro.
+保存登录凭据	Guardar las credenciales de registro
+点「启动桌面」即可自动完成配置（需要一次管理员授权）。	Presione el escritorio Start y se configura (una aprobación del administrador).
+无法建立连接：远程桌面监听器未启用。请重启电脑后再试。	No se puede conectar: el oyente de escritorio remoto no está habilitado. Reinicie el PC y vuelva a intentarlo.
+1. 系统配置尚未完成，或配置后尚未重启电脑；	1. La configuración del sistema no ha terminado, o el PC no ha sido reiniciado desde entonces;
+列出桌面方案，星号表示当前方案。	Lista de perfiles de escritorio. Un asterisco marca el perfil activo.
+通过标准输入输出运行 MCP 服务。	Ejecute el servidor MCP sobre la entrada y salida estándar.
+输出 MCP 客户端配置。	Imprima configuración del cliente MCP.
+允许客户端控制桌面、截图和录制。	Permite controlar el escritorio, hacer capturas y grabar.
+复制配置	Copiar configuración
+在 PowerShell 中查询当前状态。	Consultar el estado en PowerShell.
+复制命令	Copiar comando

@@ -8,59 +8,216 @@
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Border Margin="-2" CornerRadius="7" BorderThickness="2"
+                    <Border Margin="-3" CornerRadius="11" BorderThickness="2"
                             BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
 
+    <FontFamily x:Key="PdFont">Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI</FontFamily>
+    <!-- 计时、分辨率这类数字用 Windows 自带的 Bahnschrift：字宽稳定，跳秒时不抖 -->
+    <FontFamily x:Key="PdNumeric">Bahnschrift, Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI</FontFamily>
+
     <!--
         侧边导航项。用 RadioButton 而不是 NavigationView：
-        后者在 net48 上的样式加载有已知问题，自绘一个可控得多，
-        视觉上保持 Win11 侧边栏的观感（选中态左侧竖条 + 圆角高亮）。
+        后者在 net48 上的样式加载有已知问题，自绘一个可控得多。
     -->
     <Style x:Key="NavItemStyle" TargetType="RadioButton">
-        <Setter Property="Height" Value="40"/>
-        <Setter Property="Margin" Value="0,2,0,2"/>
-        <Setter Property="Padding" Value="12,0,0,0"/>
-        <Setter Property="HorizontalContentAlignment" Value="Left"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+        <Setter Property="Height" Value="38"/>
+        <Setter Property="Margin" Value="0,1,0,1"/>
+        <Setter Property="Padding" Value="9,0,8,0"/>
+        <Setter Property="Foreground" Value="{DynamicResource PdText}"/>
         <Setter Property="FontSize" Value="14"/>
-        <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource ParaDeskFocusVisual}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Grid>
-                        <Border x:Name="Bg" CornerRadius="6" Background="Transparent"/>
-                        <Border x:Name="Indicator" Width="3" Height="18" CornerRadius="2"
-                                HorizontalAlignment="Left" Margin="3,0,0,0"
-                                Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                Visibility="Collapsed"/>
+                    <Border x:Name="Bg" CornerRadius="9" Background="Transparent">
                         <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}"
                                     VerticalAlignment="Center" HorizontalAlignment="Left">
-                            <ui:SymbolIcon x:Name="Ico" FontSize="17" Margin="0,0,12,0"
-                                           VerticalAlignment="Center" Opacity="0.85"
-                                           Symbol="{Binding Path=(local:Nav.Icon),
-                                                    RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <!-- 外圈只在选中时显形：蓝色图标压在蓝色选中底上需要一道边 -->
+                            <Border x:Name="Ring" Padding="1" CornerRadius="7" Margin="0,0,10,0" VerticalAlignment="Center">
+                                <local:TileIcon Width="23" Height="23"
+                                                Kind="{Binding Path=(local:Nav.Tile),
+                                                       RelativeSource={RelativeSource TemplatedParent}}"/>
+                            </Border>
                             <ContentPresenter VerticalAlignment="Center"/>
                         </StackPanel>
-                    </Grid>
+                    </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bg" Property="Background"
-                                    Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource PdHover}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bg" Property="Background"
-                                    Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
-                            <Setter TargetName="Indicator" Property="Visibility" Value="Visible"/>
-                            <Setter TargetName="Ico" Property="Opacity" Value="1"/>
-                            <Setter TargetName="Ico" Property="Foreground"
-                                    Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                            <Setter Property="FontWeight" Value="SemiBold"/>
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                            <Setter TargetName="Ring" Property="Background" Value="#73FFFFFF"/>
+                            <Setter Property="Foreground" Value="White"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 文字层级 ============ -->
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="28"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Foreground" Value="{DynamicResource PdText}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="GroupTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Foreground" Value="{DynamicResource PdTextMuted}"/>
+        <Setter Property="Margin" Value="16,24,0,8"/>
+    </Style>
+    <Style x:Key="RowTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Foreground" Value="{DynamicResource PdText}"/>
+    </Style>
+    <Style x:Key="RowHint" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="0,2,0,0"/>
+        <Setter Property="Foreground" Value="{DynamicResource PdTextMuted}"/>
+    </Style>
+
+    <!-- ============ 分组与设置行 ============
+         一组设置共用一个面板，行与行之间只有一条从文字左缘开始的细线。
+         第一行的线向上偏出面板、被裁掉（见各组内 StackPanel 的负边距），
+         这样某一行被折叠时不会多出或缺少分隔线。 -->
+    <Style x:Key="Group" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource PdPanel}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PdLine}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="13"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <Style x:Key="GroupRows" TargetType="StackPanel">
+        <Setter Property="Margin" Value="0,-2,0,0"/>
+    </Style>
+
+    <!-- 图标、说明、右侧控件 -->
+    <Style x:Key="SettingRow" TargetType="HeaderedContentControl">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <Grid MinHeight="54">
+                        <Border x:Name="Line" Height="1" Margin="58,0,0,0" VerticalAlignment="Top"
+                                Background="{DynamicResource PdLine}"/>
+                        <Grid Margin="16,9,16,9">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <local:TileIcon x:Name="Tile" Width="29" Height="29" Margin="0,0,13,0" VerticalAlignment="Center"
+                                            Kind="{Binding Path=(local:Nav.Tile),
+                                                   RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center" Margin="0,0,20,0"/>
+                            <ContentPresenter Grid.Column="2" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="local:Nav.Tile" Value="{x:Null}">
+                            <Setter TargetName="Tile" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="Line" Property="Margin" Value="16,0,0,0"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 控件太宽、放不进右侧时：说明在上、控件在下 -->
+    <Style x:Key="SettingStack" TargetType="HeaderedContentControl">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <Grid>
+                        <Border Height="1" Margin="58,0,0,0" VerticalAlignment="Top"
+                                Background="{DynamicResource PdLine}"/>
+                        <Grid Margin="16,12,16,15">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <local:TileIcon Width="29" Height="29" Margin="0,2,13,0" VerticalAlignment="Top"
+                                            Kind="{Binding Path=(local:Nav.Tile),
+                                                   RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <StackPanel Grid.Column="1">
+                                <ContentPresenter ContentSource="Header" Margin="0,0,0,10"/>
+                                <ContentPresenter/>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 首页和引导里的胶囊按钮 -->
+    <Style x:Key="Pill" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+        <Setter Property="CornerRadius" Value="20"/>
+        <Setter Property="Height" Value="40"/>
+        <Setter Property="Padding" Value="20,0,20,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <!-- 开关：滑块带短促的位移动画，让人看清状态是怎么变的 -->
+    <Style TargetType="ui:ToggleSwitch">
+        <Setter Property="Foreground" Value="{DynamicResource PdText}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource ParaDeskFocusVisual}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ui:ToggleSwitch">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Grid Width="42" Height="25" VerticalAlignment="Center">
+                            <Border CornerRadius="12.5" Background="{DynamicResource PdTrack}"/>
+                            <Border x:Name="On" CornerRadius="12.5" Opacity="0"
+                                    Background="{DynamicResource AccentFillColorDefaultBrush}"/>
+                            <Border x:Name="Knob" Width="21" Height="21" CornerRadius="10.5" Margin="2"
+                                    HorizontalAlignment="Left" Background="White">
+                                <Border.RenderTransform><TranslateTransform x:Name="Shift"/></Border.RenderTransform>
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="5" ShadowDepth="1" Direction="270" Opacity="0.28"/>
+                                </Border.Effect>
+                            </Border>
+                        </Grid>
+                        <ContentPresenter x:Name="Label" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Content" Value="{x:Null}">
+                            <Setter TargetName="Label" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Shift" Storyboard.TargetProperty="X" To="17" Duration="0:0:0.14"/>
+                                        <DoubleAnimation Storyboard.TargetName="On" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Shift" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.14"/>
+                                        <DoubleAnimation Storyboard.TargetName="On" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.14"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -116,8 +273,8 @@
     <Style TargetType="ComboBox">
         <Setter Property="ItemContainerStyle" Value="{StaticResource ParaDeskComboBoxItemStyle}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
-        <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource PdControl}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PdControlLine}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="11,6,11,6"/>
         <Setter Property="MinHeight" Value="34"/>
@@ -130,6 +287,7 @@
                 <ControlTemplate TargetType="ComboBox">
                     <Grid>
                         <ToggleButton x:Name="ToggleBtn" Focusable="False" ClickMode="Press"
+                                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                       IsChecked="{Binding IsDropDownOpen, Mode=TwoWay,
                                                   RelativeSource={RelativeSource TemplatedParent}}">
                             <ToggleButton.Template>
@@ -139,7 +297,7 @@
                                                 RelativeSource={RelativeSource AncestorType=ComboBox}}"
                                             BorderBrush="{Binding BorderBrush,
                                                 RelativeSource={RelativeSource AncestorType=ComboBox}}"
-                                            BorderThickness="1" CornerRadius="5">
+                                            BorderThickness="1" CornerRadius="8">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
@@ -161,7 +319,7 @@
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
                                             <Setter TargetName="Face" Property="Background"
-                                                Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+                                                Value="{DynamicResource PdControlHover}"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -173,7 +331,7 @@
                                PopupAnimation="Fade"
                                IsOpen="{TemplateBinding IsDropDownOpen}">
                             <!-- 外层留白给阴影，内层是完全不透明的实心底 -->
-                            <Border Margin="6,2,6,8" CornerRadius="7"
+                            <Border Margin="6,2,6,8" CornerRadius="10"
                                     Background="{DynamicResource ParaDeskFlyoutBackground}"
                                     BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                                     BorderThickness="1"

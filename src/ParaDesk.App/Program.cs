@@ -5,6 +5,8 @@ using System.Threading;
 using System.Windows.Forms;
 using ParaDesk.Core;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("paradesk-cli")]
+
 namespace ParaDesk
 {
     internal static class Program
@@ -30,21 +32,35 @@ namespace ParaDesk
         }
 
         [STAThread]
-        private static int Main(string[] args)
+        internal static int Main(string[] args)
         {
             if (args == null) args = new string[0];
 
             string verb = args.Length > 0 ? (args[0] ?? "").ToLowerInvariant() : "";
-
+            if (verb == "--apply-update") return AutoUpdater.RunHelper();
             if (verb == "--setup") return Elevated.SetupHost.Run(args);
+            if (verb == "--childagent") return Ui.ChildSessionAgent.Run(args);
 
-            if (verb == "--childagent") return Ui.ChildSessionAgent.Run();
+            // Only public commands get bare aliases. Never route a CLI typo into the GUI or setup host.
+            bool cli = verb == "--cli" || verb == "cli";
+            if (cli)
+            {
+                var rest = new List<string>(args);
+                rest.RemoveAt(0);
+                args = rest.Count == 0 ? new[] { "--help" } : rest.ToArray();
+                verb = args[0].ToLowerInvariant();
+            }
+            if (verb.Length > 0 && !verb.StartsWith("-") && (Cli.IsPublicVerb("--" + verb) || cli && IsLocalVerb("--" + verb)))
+                args[0] = verb = "--" + verb;
 
-            if (IsCommandLineVerb(verb)) Log.ProcessTag = "cli";
+            if (IsLocalVerb(verb) || Cli.IsPublicVerb(verb)) Log.ProcessTag = "cli";
 
             ReadSettingsQuietly();
 
+            if (cli && !Cli.IsPublicVerb(verb) && !IsLocalVerb(verb)) return Cli.UnknownArgument(verb);
             if (Cli.IsHelpVerb(verb)) return Cli.Help();
+            if (verb == "--mcp" || verb == "--mcp-config" || verb == "--profiles")
+                return Cli.RunIntegration(verb, args);
 
             int code;
             if (verb == "--version")
@@ -117,8 +133,9 @@ namespace ParaDesk
             {
                 SingleInstance.StartListener();
 
-                using (var app = new Ui.AppContext(startMinimized, settings))
+                using (var app = new Ui.AppContext(startMinimized, settings, Cli.HasFlag(args, "--after-update")))
                 {
+                    app.NotifyUpdateResult(args);
                     SingleInstance.CommandReceived += app.HandleControlRequest;
                     SingleInstance.AttachActivate(app.ActivateFromOtherInstance);
                     try
@@ -203,11 +220,6 @@ namespace ParaDesk
             if (target != L.Current) L.Apply(target, false);
         }
 
-        private static bool IsCommandLineVerb(string verb)
-        {
-            return Cli.IsHelpVerb(verb) || verb == "--version" || IsLocalVerb(verb) || Cli.IsClientVerb(verb);
-        }
-
         private static bool IsLocalVerb(string verb)
         {
             switch (verb)
@@ -215,8 +227,6 @@ namespace ParaDesk
                 case "--probe":
                 case "--diagbundle":
                 case "--logictest":
-                case "--spike":
-                case "--dumpres":
                 case "--rectest":
                 case "--contenttest":
                 case "--i18ntest":
@@ -232,8 +242,6 @@ namespace ParaDesk
             switch (verb)
             {
                 case "--logictest":
-                case "--spike":
-                case "--dumpres":
                 case "--contenttest":
                 case "--i18ntest":
                 case "--dlgtest":
@@ -271,8 +279,6 @@ namespace ParaDesk
                     case "--probe": code = Diagnostics.ProbeCommand.Run(args); break;
                     case "--diagbundle": code = Diagnostics.DiagBundle.Run(args); break;
                     case "--logictest": code = Diagnostics.LogicTest.Run(); break;
-                    case "--spike": code = Diagnostics.DisplaySpike.Run(); break;
-                    case "--dumpres": code = Diagnostics.ResourceDump.Run(); break;
                     case "--rectest": code = Diagnostics.RecordTest.Run(args); break;
                     case "--contenttest": code = Diagnostics.ContentTest.Run(); break;
                     case "--i18ntest": code = Diagnostics.I18nTest.Run(); break;

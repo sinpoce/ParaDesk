@@ -135,9 +135,63 @@ namespace ParaDesk.Shell
             }
 
             // 自定义样式必须最后合并，才能覆盖库的隐式样式并引用其主题画刷
+            AddDictionary(res, ThemeUri(SystemUsesLightTheme()));
+            AddDictionary(res, "pack://application:,,,/ParaDesk;component/Ui/Wpf/Icons.xaml");
             AddDictionary(res, "pack://application:,,,/ParaDesk;component/Ui/Wpf/NavStyles.xaml");
+            // 优先使用当前语言的字形，避免日文和繁体汉字落到简体中文字体。
+            string font = L.Current == "ja" ? "Yu Gothic UI, Meiryo UI" :
+                          L.Current == "ko" ? "Malgun Gothic" :
+                          L.Current == "zh-Hant" ? "Microsoft JhengHei UI" : null;
+            if (font != null)
+                res["PdFont"] = new FontFamily("Segoe UI Variable Text, Segoe UI, " + font + ", Microsoft YaHei UI");
 
             ApplyTheme();
+        }
+
+        private static readonly Color BrandAccent = Color.FromRgb(0x0B, 0x66, 0xE4);
+        private static readonly Color BrandAccentDark = Color.FromRgb(0x1A, 0x70, 0xE8);
+
+        /// <summary>
+        /// 控件库在深色主题下默认往强调色上放黑字，品牌蓝偏深，黑字看不清，统一用白字
+        /// （对两档品牌蓝的对比度约为 5.2 和 4.5）。
+        /// </summary>
+        private static void UseWhiteOnAccent()
+        {
+            var res = Application.Current != null ? Application.Current.Resources : null;
+            if (res == null) return;
+            foreach (string key in new[] { "TextOnAccentFillColorPrimary", "TextOnAccentFillColorSecondary" })
+            {
+                res[key] = Colors.White;
+                res[key + "Brush"] = Brushes.White;
+            }
+
+            // 这些控件不经过上面的键，各有自己的画刷
+            foreach (string key in new[]
+            {
+                "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed",
+                "CheckBoxCheckGlyphForeground",
+            })
+                res[key] = Brushes.White;
+        }
+
+        private static string ThemeUri(bool light)
+        {
+            return "pack://application:,,,/ParaDesk;component/Ui/Wpf/" + (light ? "ThemeLight.xaml" : "ThemeDark.xaml");
+        }
+
+        /// <summary>原位替换品牌配色字典；用到它的地方都是 DynamicResource，会自动跟着变。</summary>
+        private static void SwapThemeDictionary(bool light)
+        {
+            var res = Application.Current != null ? Application.Current.Resources : null;
+            if (res == null) return;
+            string want = ThemeUri(light), old = ThemeUri(!light);
+            for (int i = 0; i < res.MergedDictionaries.Count; i++)
+            {
+                Uri src = res.MergedDictionaries[i].Source;
+                if (src == null || !string.Equals(src.OriginalString, old, StringComparison.OrdinalIgnoreCase)) continue;
+                res.MergedDictionaries[i] = new ResourceDictionary { Source = new Uri(want, UriKind.Absolute) };
+                return;
+            }
         }
 
         private static void AddDictionary(ResourceDictionary target, string uri)
@@ -163,8 +217,14 @@ namespace ParaDesk.Shell
                 var theme = SystemUsesLightTheme()
                     ? Wpf.Ui.Appearance.ApplicationTheme.Light
                     : Wpf.Ui.Appearance.ApplicationTheme.Dark;
+                bool light = theme == Wpf.Ui.Appearance.ApplicationTheme.Light;
                 Wpf.Ui.Appearance.ApplicationThemeManager.Apply(
-                    theme, Wpf.Ui.Controls.WindowBackdropType.Mica, true);
+                    theme, Wpf.Ui.Controls.WindowBackdropType.None, false);
+                SwapThemeDictionary(light);
+                // 强调色用品牌蓝而不是系统强调色，才能和配图、图标保持一致
+                Wpf.Ui.Appearance.ApplicationAccentColorManager.Apply(BrandAccent, BrandAccent,
+                    light ? BrandAccent : BrandAccentDark, light ? BrandAccent : BrandAccentDark);
+                UseWhiteOnAccent();
                 MakeFlyoutsOpaque(theme == Wpf.Ui.Appearance.ApplicationTheme.Light);
                 _appliedThemeKey = key;
                 Log.Debug("已应用主题: " + theme);
@@ -214,7 +274,7 @@ namespace ParaDesk.Shell
                 if (b != null) { solid = b.Color; break; }
             }
 
-            // 键名不是猜的，是用 --dumpres 从运行时资源字典里 dump 出来的
+            // 键名取自运行时资源字典里的实际内容
             string[] flyoutKeys =
             {
                 "ComboBoxDropDownBackgroundBrush",   // 下拉列表背景

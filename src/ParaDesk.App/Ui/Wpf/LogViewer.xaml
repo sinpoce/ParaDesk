@@ -4,15 +4,18 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:local="clr-namespace:ParaDesk.Shell"
     Title="运行日志"
     Width="900" Height="620" MinWidth="700" MinHeight="420"
     WindowStartupLocation="CenterOwner"
-    WindowBackdropType="Mica"
+    WindowBackdropType="None"
     ExtendsContentIntoTitleBar="True"
     WindowCornerPreference="Round"
+    FontFamily="{StaticResource PdFont}"
+    Foreground="{DynamicResource PdText}"
     Icon="pack://application:,,,/paradesk.ico">
 
-    <Grid>
+    <Grid Background="{DynamicResource PdBackdrop}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -20,11 +23,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <ui:TitleBar Grid.Row="0" Title="运行日志" ShowMaximize="True">
-            <ui:TitleBar.Icon>
-                <ui:SymbolIcon Symbol="DocumentText24"/>
-            </ui:TitleBar.Icon>
-        </ui:TitleBar>
+        <ui:TitleBar Grid.Row="0" Title="运行日志" ShowMaximize="True"/>
 
         <Grid Grid.Row="1" Margin="16,4,16,10">
             <StackPanel Orientation="Horizontal">
@@ -41,13 +40,13 @@
                                  Content="自动滚动"/>
             </StackPanel>
             <TextBlock x:Name="LblCount" HorizontalAlignment="Right" VerticalAlignment="Center"
-                       Opacity="0.65"/>
+                       Foreground="{DynamicResource PdTextMuted}"/>
         </Grid>
 
         <Border Grid.Row="2" Margin="16,0,16,0" CornerRadius="6"
                 BorderThickness="1"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                Background="{DynamicResource ControlFillColorDefaultBrush}">
+                BorderBrush="{DynamicResource PdLine}"
+                Background="{DynamicResource PdPanel}">
             <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Auto" Padding="10,8">
                 <TextBox AutomationProperties.Name="运行日志" x:Name="TbLog" IsReadOnly="True" BorderThickness="0"
@@ -58,17 +57,17 @@
             </ScrollViewer>
         </Border>
 
-        <Border Grid.Row="3" Padding="16,12,16,16">
+        <Border Grid.Row="3" Margin="0,14,0,0" Padding="16,12,16,12" Background="{DynamicResource PdRail}" BorderBrush="{DynamicResource PdLine}" BorderThickness="0,1,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="LblPath" Grid.Column="0" VerticalAlignment="Center" Opacity="0.55"
+                <TextBlock x:Name="LblPath" Grid.Column="0" VerticalAlignment="Center" Foreground="{DynamicResource PdTextMuted}"
                            FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                     <ui:Button x:Name="BtnExport" Content="导出诊断包" Click="OnExport" Margin="0,0,8,0"
-                               Icon="{ui:SymbolIcon ArrowDownload24}"/>
+                               Icon="{local:Glyph download}"/>
                     <ui:Button Content="复制全部" Click="OnCopy" Margin="0,0,8,0"/>
                     <ui:Button Content="清空日志" Click="OnClear" Margin="0,0,8,0"/>
                     <ui:Button Content="关闭" Appearance="Primary" Click="OnClose"/>

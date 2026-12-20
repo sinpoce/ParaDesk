@@ -35,6 +35,7 @@ namespace ParaDesk.Shell
         {
             _app = app;
             InitializeComponent();
+            PopulateLanguages();
             AboutTitle.Text = AppInfo.Title;
             AboutVersion.Text = L.T("版本 ") + AppInfo.BuildId;
             AboutExePath.Text = AppInfo.ExecutablePath;
@@ -69,6 +70,7 @@ namespace ParaDesk.Shell
         {
             if (!IsVisible) return;   // 收进托盘时不做无谓刷新
             UpdateSaveStatus();
+            UpdateSandboxProgress();
             try
             {
                 // 录制计时：必须放在桌面指标之前，且不受指标面板可见性影响，
@@ -84,7 +86,7 @@ namespace ParaDesk.Shell
                 }
 
                 if (MetricsPanel.Visibility != Visibility.Visible) return;
-                MetricUptime.Text = FormatUptime(_app.SurfaceConnectedAt);
+                UpdateUptime();
 
                 int w = _app.SurfaceWidth, h = _app.SurfaceHeight;
                 if (w > 0 && h > 0) MetricResolution.Text = w + "×" + h;
@@ -173,6 +175,7 @@ namespace ParaDesk.Shell
                 BtnPrimary.Content = setupBusy
                     ? busyText
                     : attached ? L.T("收起桌面") : (exists ? L.T("重新接入") : L.T("启动桌面"));
+                SetPrimaryIcon(attached ? "collapse" : exists ? "plug" : "playsolid");
                 BtnPrimary.IsEnabled = !setupBusy && (attached || !env.Blocked);
                 BtnClose.IsEnabled = attached || exists;
                 BtnReconfigure.IsEnabled = !setupBusy;
@@ -201,17 +204,17 @@ namespace ParaDesk.Shell
                 // 用画面真实所在的屏，不是配置值：MonitorDevice 为 null（自动）
                 // 或目标屏被拔掉走了回退时，用配置值这个标记根本画不出来
                 LayoutView.ActiveDevice = _app.ActiveMonitorDevice;
+                LayoutView.Mode = p.WindowMode;
 
                 PopulateMonitors(mons, p);
-                UpdateMonitorHint(mons, p, attached);
+                UpdateMonitorHint(mons, p);
                 string scope = string.Format(
-                    L.T("当前方案：{0}。以下设置随方案保存。"), p.Name);
+                    L.T("当前方案：{0}"), p.Name);
                 DisplayScopeHint.Text = scope;
                 InsideScopeHint.Text = scope;
 
                 CbWindowMode.SelectedIndex = (int)p.WindowMode;
                 PopulateResolutions(device, p);
-                UpdateResolutionHint(mons, p);
                 PopulateFps(mons, device);
                 CbScale.SelectedIndex = ScaleIndex(p.ScalePercent);
                 SwViewOnly.IsChecked = p.ViewOnly;
@@ -222,24 +225,24 @@ namespace ParaDesk.Shell
                 CbClipboard.IsEnabled = !attached;   // 剪贴板模式需重新连接才生效
                 ClipManualPanel.Visibility = (p.Clipboard == ClipboardMode.Manual && attached)
                     ? Visibility.Visible : Visibility.Collapsed;
-                ClipHint.Text = attached
-                    ? L.T("收起后可修改，重新接入生效")
-                    : L.T("默认与主桌面共享；收起后可修改");
+                ClipHint.Visibility = attached ? Visibility.Visible : Visibility.Collapsed;
 
                 RefreshInsideDesktop(p);
 
                 SwStartup.IsChecked = StartupRegistration.IsEnabled();
                 SwStartMinimized.IsChecked = s.StartMinimized;
                 SwAutoStartDesktop.IsChecked = s.AutoStartDesktop;
-                SwCheckUpdates.IsChecked = s.CheckUpdates;
                 SwTray.IsChecked = s.MinimizeToTray;
                 SwAutoReattach.IsChecked = s.AutoReattach;
                 SwConfirmClose.IsChecked = s.ConfirmBeforeClose;
                 SwLogoffOnShutdown.IsChecked = s.AutoLogoffOnShutdown;
-                CbLanguage.SelectedIndex = s.Language == "zh" ? 1 : (s.Language == "en" ? 2 : 0);
+                CbLanguage.SelectedValue = s.Language;
+                if (CbLanguage.SelectedIndex < 0) CbLanguage.SelectedValue = "auto";
 
                 CbWindowMode.IsEnabled = !attached;
                 CbScale.IsEnabled = !attached;
+                WindowModeHint.Visibility = attached ? Visibility.Visible : Visibility.Collapsed;
+                ScaleHint.Visibility = WindowModeHint.Visibility;
 
                 foreach (var slot in _hotkeySlots) ShowSavedHotkey(s, slot);
 
@@ -253,15 +256,32 @@ namespace ParaDesk.Shell
                 bool sbOk = Providers.SandboxProvider.IsAvailable(out sbReason);
                 _sandboxNeedsEnable = !sbOk && Providers.SandboxProvider.CanEnable();
 
-                BtnSandbox.IsEnabled = (sbOk || _sandboxNeedsEnable) && !setupBusy;
+                // 修复进行到一半时，按钮的含义由修复步骤决定
+                _sandboxStep = Providers.SandboxProvider.IsSupported()
+                    ? SandboxRepair.Current(s) : SandboxStep.None;
+                string repairButton, repairHint;
+                DescribeSandboxStep(_sandboxStep, out repairButton, out repairHint);
+
+                BtnSandbox.IsEnabled = (sbOk || _sandboxNeedsEnable || repairButton != null)
+                    && !setupBusy && !_sandboxStarting && !_app.SandboxBusy;
                 BtnSandbox.Content = setupBusy ? busyText
+                    : _app.SandboxBusy ? L.T("正在处理…")
+                    : repairButton != null && !_sandboxStarting ? repairButton
                     : _sandboxNeedsEnable ? L.T("启用沙盒功能")
+                    : _sandboxStarting ? L.T("正在启动沙盒…")
                     : Providers.SandboxProvider.IsRunning() ? L.T("沙盒运行中")
                     : L.T("启动沙盒桌面");
-                SandboxHint.Text = sbOk
-                    ? L.T("同时仅支持一个分身桌面；Windows 沙盒提供临时隔离环境。")
+                SandboxHint.Text = _app.SandboxBusy
+                    ? (_sandboxStep == SandboxStep.Enable || _sandboxNeedsEnable
+                        ? L.T("正在启用沙盒功能，请勿关机。")
+                        : L.T("正在修复系统组件，可能需要 10–30 分钟，请勿关机。"))
+                    : repairHint != null && !_sandboxStarting ? repairHint
+                    : _sandboxStarting
+                    ? L.T("首次启动需要一点时间。")
+                    : sbOk
+                    ? L.T("临时隔离环境，关闭后内容会丢失。")
                     : _sandboxNeedsEnable
-                        ? L.T("需先启用沙盒功能：需要管理员授权并重启电脑。")
+                        ? L.T("启用时需要管理员授权并重启电脑。")
                         : sbReason;
 
                 AboutEnv.Text = string.Format(
@@ -288,37 +308,40 @@ namespace ParaDesk.Shell
 
             UpdateNotice();
             UpdateSaveStatus();
+            UpdateSandboxProgress();
+            ResumeSandboxRepair();
         }
 
+        /// <summary>
+        /// 状态色只存资源键，不存画刷：同一个"绿"在深色舞台、浅色面板和深色面板上
+        /// 各是不同的色值，由元素所在位置和当前主题决定。
+        /// </summary>
         private sealed class StatusTone
         {
-            public readonly SolidColorBrush Fore;
-            public readonly SolidColorBrush Tint;
+            public readonly string Fore;
+            public readonly string Tint;
 
-            public StatusTone(byte r, byte g, byte b)
+            public StatusTone(string key)
             {
-                Fore = new SolidColorBrush(Color.FromRgb(r, g, b));
-                Fore.Freeze();
-                Tint = new SolidColorBrush(Color.FromArgb(0x28, r, g, b));
-                Tint.Freeze();
+                Fore = key;
+                Tint = key + "Tint";
             }
         }
 
-        private static readonly StatusTone ToneBlue = new StatusTone(0x00, 0x78, 0xD4);
-        private static readonly StatusTone ToneAmber = new StatusTone(0xB8, 0x86, 0x0B);
-        private static readonly StatusTone ToneGreen = new StatusTone(0x10, 0x89, 0x3E);
-        private static readonly StatusTone ToneRed = new StatusTone(0xC4, 0x2B, 0x1C);
-        private static readonly StatusTone ToneGray = new StatusTone(0x8A, 0x88, 0x86);
+        private static readonly StatusTone ToneBlue = new StatusTone("PdBrand");
+        private static readonly StatusTone ToneAmber = new StatusTone("PdAmber");
+        private static readonly StatusTone ToneGreen = new StatusTone("PdGreen");
+        private static readonly StatusTone ToneRed = new StatusTone("PdRed");
+        private static readonly StatusTone ToneGray = new StatusTone("PdGray");
 
         /// <summary>
-        /// 状态卡片。四种状态各有自己的配色、图标、徽章文案，
+        /// 首页舞台与侧栏底部的状态。四种状态各有自己的配色、图标、短文案，
         /// 有会话时额外显示运行时长/分辨率/显示位置/会话 ID 四项指标。
         /// </summary>
         private void UpdateStatusCard(EnvironmentReport env, DesktopProfile p, bool attached, bool exists)
         {
             StatusTone tone;
             string title, detail, badge;
-            var symbol = global::Wpf.Ui.Controls.SymbolRegular.Desktop24;
             bool busy = false;
 
             var surfaceState = _app.SurfaceState;
@@ -326,7 +349,6 @@ namespace ParaDesk.Shell
             if (attached && surfaceState == Rdp.SurfaceState.Connecting)
             {
                 tone = ToneBlue; title = L.T("正在连接…"); badge = L.T("连接中"); busy = true;
-                symbol = global::Wpf.Ui.Controls.SymbolRegular.PlugConnected24;
                 detail = L.T("首次登录可能需要一两分钟。");
             }
             else if (attached && surfaceState == Rdp.SurfaceState.LoggingIn)
@@ -337,13 +359,11 @@ namespace ParaDesk.Shell
             else if (attached && surfaceState == Rdp.SurfaceState.Reconnecting)
             {
                 tone = ToneAmber; title = L.T("正在重连…"); badge = L.T("重连中"); busy = true;
-                symbol = global::Wpf.Ui.Controls.SymbolRegular.ArrowSync24;
                 detail = L.T("正在恢复连接，桌面里的程序继续运行。");
             }
             else if (attached)
             {
                 tone = ToneGreen; title = L.T("分身桌面运行中"); badge = L.T("运行中");
-                symbol = global::Wpf.Ui.Controls.SymbolRegular.CheckmarkCircle24;
                 detail = L.T("桌面已就绪，主桌面键鼠不受影响。");
                 if (p.ViewOnly)
                     detail = L.T("已开启仅查看：你的键鼠不会作用到分身桌面。") +
@@ -352,39 +372,37 @@ namespace ParaDesk.Shell
             else if (exists)
             {
                 tone = ToneAmber; title = L.T("已收起（后台运行中）"); badge = L.T("后台");
-                symbol = global::Wpf.Ui.Controls.SymbolRegular.EyeOff24;
                 detail = L.T("程序仍在运行，点「重新接入」恢复画面。");
             }
             else if (!env.ReadyToStart)
             {
                 tone = ToneRed; title = L.T("尚未就绪"); badge = L.T("需配置");
-                symbol = global::Wpf.Ui.Controls.SymbolRegular.Warning24;
                 detail = env.NextAction ?? L.T("环境检查未通过。");
             }
             else
             {
                 tone = ToneGray; title = L.T("未启动"); badge = L.T("就绪");
-                symbol = global::Wpf.Ui.Controls.SymbolRegular.Desktop24;
                 detail = L.T("点「启动桌面」即可开始。");
             }
 
             StatusTitle.Text = title;
             StatusDetail.Text = detail;
             StatusBadgeText.Text = badge;
-            StatusIcon.Symbol = symbol;
             StatusProgress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
 
-            StatusIcon.Foreground = tone.Fore;
-            StatusBadgeText.Foreground = tone.Fore;
-            StatusIconBg.Background = tone.Tint;
-            StatusBadge.Background = tone.Tint;
+            StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, tone.Fore);
+            RailDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, tone.Fore);
 
             // 指标区
             bool showMetrics = attached || exists;
             MetricsPanel.Visibility = showMetrics ? Visibility.Visible : Visibility.Collapsed;
-            if (!showMetrics) return;
+            if (!showMetrics)
+            {
+                RailUptime.Text = "";
+                return;
+            }
 
-            MetricUptime.Text = FormatUptime(_app.SurfaceConnectedAt);
+            UpdateUptime();
 
             int w = _app.SurfaceWidth, h = _app.SurfaceHeight;
             if (w > 0 && h > 0) MetricResolution.Text = w + "×" + h;
@@ -398,6 +416,28 @@ namespace ParaDesk.Shell
             uint sid = SystemStatus.ChildSessionId();
             MetricSession.Text = (sid == ParaDesk.Native.NativeMethods.NoChildSession || sid == 0)
                 ? "—" : sid.ToString();
+        }
+
+        private void SetPrimaryIcon(string kind)
+        {
+            var icon = BtnPrimary.Icon as GlyphIcon;
+            if (icon != null) icon.Kind = kind;
+        }
+
+        /// <summary>侧栏通到窗口顶部，盖住了那一段标题栏，拖动要自己接上。</summary>
+        private void OnDragWindow(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (e.ClickCount == 2)
+                WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            else if (e.ButtonState == System.Windows.Input.MouseButtonState.Pressed)
+                DragMove();
+        }
+
+        private void UpdateUptime()
+        {
+            var since = _app.SurfaceConnectedAt;
+            MetricUptime.Text = FormatUptime(since);
+            RailUptime.Text = since == null ? "" : MetricUptime.Text;
         }
 
         private static string FormatUptime(DateTime? since)
@@ -476,9 +516,8 @@ namespace ParaDesk.Shell
             if (RejectIfSetupBusy()) return;
 
             var r = MessageBox.Show(this,
-                L.T("分身桌面需要先让 Windows 打开「子会话」功能，这要一次管理员授权（只需一次，之后不再需要）。") +
-                "\r\n\r\n" + L.T("同时会关掉跨设备恢复，并挡掉它在分身桌面里弹的那个系统错误框。") +
-                "\r\n\r\n" + L.T("接下来会弹出管理员授权窗口，请选择「是」。") +
+                L.T("首次使用需要配置 Windows 子会话，需要一次管理员授权。") +
+                "\r\n\r\n" + L.T("同时会关闭「跨设备恢复」，并拦截它在分身桌面中的错误框。") +
                 "\r\n\r\n" + L.T("现在配置吗？"),
                 AppInfo.ProductName, MessageBoxButton.OKCancel, MessageBoxImage.Information);
             if (r != MessageBoxResult.OK) return;
@@ -690,12 +729,12 @@ namespace ParaDesk.Shell
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var icon = new global::Wpf.Ui.Controls.SymbolIcon
+            var icon = new TileIcon
             {
-                Symbol = ok ? global::Wpf.Ui.Controls.SymbolRegular.CheckmarkCircle24
-                            : global::Wpf.Ui.Controls.SymbolRegular.ErrorCircle24,
-                FontSize = 17,
-                Foreground = ok ? ToneGreen.Fore : ToneRed.Fore,
+                Kind = ok ? "check" : "cross",
+                Width = 18,
+                Height = 18,
+                HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
             };
             Grid.SetColumn(icon, 0);
@@ -714,10 +753,10 @@ namespace ParaDesk.Shell
             var detail = new TextBlock
             {
                 Text = ok ? okText : failText,
-                Opacity = 0.72,
                 TextWrapping = TextWrapping.Wrap,
                 VerticalAlignment = VerticalAlignment.Center,
             };
+            detail.SetResourceReference(TextBlock.ForegroundProperty, "PdTextMuted");
             Grid.SetColumn(detail, 2);
             row.Children.Add(detail);
 
@@ -850,6 +889,9 @@ namespace ParaDesk.Shell
         /// <summary>沙盒功能尚未启用，按钮此刻的含义是"启用"而不是"启动"。</summary>
         private bool _sandboxNeedsEnable;
 
+        /// <summary>正在检查或等待沙盒启动结果，期间按钮置灰。</summary>
+        private bool _sandboxStarting;
+
         /// <summary>
         /// 提权装 Windows 沙盒可选功能。装组件比改注册表慢，
         /// 期间按钮置灰并显示进行中，否则用户会以为点了没反应而反复点。
@@ -857,23 +899,30 @@ namespace ParaDesk.Shell
         private void EnableSandboxFeature()
         {
             var r = MessageBox.Show(this,
-                L.T("将启用 Windows 沙盒功能。这是 Windows 的可选组件，需要一次管理员授权，装完要重启电脑才能使用。") +
+                L.T("启用 Windows 沙盒需要管理员授权，完成后需重启电脑。") +
                 "\r\n\r\n" + L.T("现在启用吗？"),
                 AppInfo.ProductName, MessageBoxButton.OKCancel, MessageBoxImage.Information);
             if (r != MessageBoxResult.OK) return;
 
-            BtnSandbox.IsEnabled = false;
-            BtnSandbox.Content = L.T("正在启用…");
-
             _app.RunEnableSandbox(delegate(SetupResult res)
             {
                 if (!IsLoaded) throw new ObjectDisposedException("MainWindow");
+                ReportSandboxWork(SandboxWork.Enable, res);
+            });
+            RefreshAll();
+        }
 
+        /// <summary>启用或修复结束后告诉用户结果和下一步。</summary>
+        internal void ReportSandboxWork(string kind, SetupResult res)
+        {
+            RefreshAll();
+            if (kind == SandboxWork.Enable)
+            {
                 switch (res)
                 {
                     case SetupResult.Success:
                     case SetupResult.RebootRequired:
-                        Info(L.T("沙盒功能已启用，重启电脑后即可使用。"));
+                        OfferSandboxRestart(L.T("沙盒功能已启用，重启电脑后即可使用。"));
                         break;
                     case SetupResult.Cancelled:
                         Info(L.T("已取消（未获得管理员授权）。"));
@@ -882,12 +931,232 @@ namespace ParaDesk.Shell
                         Warn(L.T("启用沙盒功能失败，详见日志。"));
                         break;
                 }
+                return;
+            }
+
+            switch (res)
+            {
+                case SetupResult.Success:
+                case SetupResult.RebootRequired:
+                    OfferSandboxRestart(L.T("系统组件已修复，需要重启电脑后继续。"));
+                    break;
+                case SetupResult.Cancelled:
+                    Info(L.T("已取消（未获得管理员授权）。"));
+                    break;
+                default:
+                    OfferWindowsRecovery(L.T("系统组件修复失败。请检查网络并安装 Windows 更新后重试。"));
+                    break;
+            }
+        }
+
+        private SandboxProgress _sandboxProgress;
+
+        /// <summary>
+        /// 沙盒处理中的进度条，每秒更新。拿不到百分比时（等授权、刚开始、沙盒正在启动）
+        /// 用滚动条表示"在进行"，不编数字。
+        /// </summary>
+        private void UpdateSandboxProgress()
+        {
+            if (!_app.SandboxBusy)
+            {
+                _sandboxProgress = null;
+                // 沙盒窗口出来以后它自己会显示启动画面，这里就不必再转了
+                bool launching = _sandboxStarting && !Providers.SandboxProvider.HasClient();
+                SandboxProgressPanel.Visibility = launching ? Visibility.Visible : Visibility.Collapsed;
+                SandboxProgressBar.IsIndeterminate = launching;
+                SandboxProgressText.Text = launching ? L.T("正在等待沙盒窗口出现…") : "";
+                return;
+            }
+
+            // 读到一半时返回 null，沿用上一次的，免得进度条闪回
+            _sandboxProgress = SandboxProgress.Read() ?? _sandboxProgress;
+            SandboxProgress p = _sandboxProgress;
+            bool known = p != null && p.Percent >= 0;
+            SandboxProgressPanel.Visibility = Visibility.Visible;
+            SandboxProgressBar.IsIndeterminate = !known;
+            if (known) SandboxProgressBar.Value = p.Percent;
+
+            TimeSpan t = _app.SandboxElapsed;
+            string elapsed = string.Format(L.T("已用时 {0}"),
+                string.Format("{0}:{1:00}", (int)t.TotalMinutes, t.Seconds));
+            SandboxProgressText.Text = (p == null ? L.T("等待管理员授权…") : DescribeSandboxProgress(p)) + " · " + elapsed;
+        }
+
+        private static string DescribeSandboxProgress(SandboxProgress p)
+        {
+            string what = p.Steps == 1 ? L.T("启用沙盒功能")
+                : p.Step == 1 ? L.T("修复系统组件")
+                : p.Step == 2 ? L.T("检查系统文件")
+                : L.T("移除沙盒功能");
+            if (p.Steps > 1) what = string.Format(L.T("第 {0} 项，共 {1} 项：{2}"), p.Step, p.Steps, what);
+            return p.Percent < 0 ? what : what + " " + (int)p.Percent + "%";
+        }
+
+        private SandboxStep _sandboxStep;
+
+        /// <summary>重启后是否已经提示过继续；每次运行只主动提示一次。</summary>
+        private static bool _sandboxResumeAsked;
+
+        /// <summary>重启回来后主动接着修，不指望用户记得回来点按钮。</summary>
+        private void ResumeSandboxRepair()
+        {
+            if (_sandboxResumeAsked || _app.SandboxBusy || _sandboxStarting) return;
+            if (_sandboxStep != SandboxStep.Repair && _sandboxStep != SandboxStep.Enable) return;
+            _sandboxResumeAsked = true;
+            Dispatcher.BeginInvoke((Action)delegate
+            {
+                if (!_closed && IsVisible) ContinueSandboxRepair();
+            }, DispatcherPriority.ApplicationIdle);
+        }
+
+        /// <summary>修复步骤对应的按钮和说明；为 null 时沿用平常的文案。</summary>
+        private static void DescribeSandboxStep(SandboxStep step, out string button, out string hint)
+        {
+            button = null;
+            hint = null;
+            switch (step)
+            {
+                case SandboxStep.RestartFirst:
+                    button = L.T("重启电脑");
+                    hint = L.T("沙盒修复：请先重启电脑，完成系统更新。");
+                    break;
+                case SandboxStep.Repair:
+                    button = L.T("继续修复");
+                    hint = L.T("沙盒修复 1/3：修复系统组件。");
+                    break;
+                case SandboxStep.RestartToRemove:
+                    button = L.T("重启电脑");
+                    hint = L.T("沙盒修复 1/3 已完成，请重启电脑。");
+                    break;
+                case SandboxStep.Enable:
+                    button = L.T("继续修复");
+                    hint = L.T("沙盒修复 2/3：重新启用沙盒功能。");
+                    break;
+                case SandboxStep.RestartToFinish:
+                    button = L.T("重启电脑");
+                    hint = L.T("沙盒功能已启用，重启电脑后即可使用。");
+                    break;
+                case SandboxStep.Test:
+                    hint = L.T("沙盒功能已就绪，请启动一次确认。");
+                    break;
+            }
+        }
+
+        /// <summary>修复进行中时由它接管按钮；返回 false 表示按平常的启动流程走。</summary>
+        private bool ContinueSandboxRepair()
+        {
+            switch (_sandboxStep)
+            {
+                case SandboxStep.RestartFirst:
+                    OfferSandboxRestart(L.T("需要先重启电脑，完成系统更新。"));
+                    return true;
+                case SandboxStep.RestartToRemove:
+                    OfferSandboxRestart(L.T("系统组件已修复，需要重启电脑后继续。"));
+                    return true;
+                case SandboxStep.RestartToFinish:
+                    OfferSandboxRestart(L.T("沙盒功能已启用，重启电脑后即可使用。"));
+                    return true;
+                case SandboxStep.Repair:
+                    StartSandboxRepair();
+                    return true;
+                case SandboxStep.Enable:
+                    EnableSandboxFeature();
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private void OfferSandboxRestart(string reason)
+        {
+            var r = MessageBox.Show(this,
+                reason + "\r\n\r\n" +
+                L.T("请先保存工作。重启并登录后会自动打开 ParaDesk。") + "\r\n\r\n" +
+                L.T("现在重启吗？"),
+                AppInfo.ProductName, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+            if (r != MessageBoxResult.Yes) return;
+
+            string err = SandboxRepair.Restart();
+            if (err != null) Warn(L.T("无法重启，请手动重启电脑：") + "\r\n" + err);
+        }
+
+        private void OnSandboxFailed(string code)
+        {
+            string what = Providers.SandboxProvider.DescribeFailure(code);
+            if (!Providers.SandboxProvider.CanRepair(code)) { Warn(what); return; }
+
+            // 已经完整修过一轮还是失败，再来一轮也没有意义
+            if (SandboxRepair.AlreadyRepaired(_app.Settings.SandboxRepairStage))
+            {
+                SandboxRepair.SetStage(_app.Settings, SandboxRepair.StageUnresolved);
                 RefreshAll();
+                OfferWindowsRecovery(what);
+                return;
+            }
+
+            var r = MessageBox.Show(this,
+                what + "\r\n\r\n" +
+                L.T("ParaDesk 可以引导你修复：") + "\r\n" +
+                L.T("1. 修复系统组件（10–30 分钟，需要联网）") + "\r\n" +
+                L.T("2. 重启后重新启用沙盒功能") + "\r\n" +
+                L.T("3. 再次重启后启动沙盒确认") + "\r\n\r\n" +
+                L.T("现在开始吗？"),
+                AppInfo.ProductName, MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (r != MessageBoxResult.Yes) return;
+
+            if (SandboxRepair.RestartPending())
+            {
+                SandboxRepair.SetStage(_app.Settings, SandboxRepair.StagePreRestart);
+                RefreshAll();
+                OfferSandboxRestart(L.T("需要先重启电脑，完成系统更新。"));
+                return;
+            }
+            RunSandboxRepair();
+        }
+
+        private void StartSandboxRepair()
+        {
+            var r = MessageBox.Show(this,
+                L.T("将修复系统组件，需要管理员授权和联网，可能需要 10–30 分钟。") + "\r\n\r\n" +
+                L.T("现在开始吗？"),
+                AppInfo.ProductName, MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (r == MessageBoxResult.Yes) { RunSandboxRepair(); return; }
+
+            // 不修就退出引导，别让按钮一直停在"继续修复"
+            SandboxRepair.SetStage(_app.Settings, null);
+            RefreshAll();
+        }
+
+        private void RunSandboxRepair()
+        {
+            _app.RunSandboxRepair(delegate(SetupResult res)
+            {
+                if (!IsLoaded) throw new ObjectDisposedException("MainWindow");
+                ReportSandboxWork(SandboxWork.Repair, res);
             });
+            RefreshAll();
+        }
+
+        private void OfferWindowsRecovery(string what)
+        {
+            var r = MessageBox.Show(this,
+                what + "\r\n\r\n" +
+                L.T("如果仍无法解决，需要重新安装 Windows 系统文件。Windows 11 可在「设置 → 系统 → 恢复」的「使用 Windows 更新修复问题」中操作，会保留应用和文件；没有该选项时，请使用 Windows 安装介质。") +
+                "\r\n\r\n" + L.T("现在打开恢复设置吗？"),
+                AppInfo.ProductName, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (r != MessageBoxResult.Yes) return;
+            try
+            {
+                using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:recovery")
+                    { UseShellExecute = true })) { }
+            }
+            catch (Exception ex) { Log.Warn("打开恢复设置失败: " + ex.Message); }
         }
 
         private void OnLaunchSandbox(object sender, RoutedEventArgs e)
         {
+            if (ContinueSandboxRepair()) return;
+
             // 功能没装时这个按钮的职责是"装"，不是"启动"
             if (_sandboxNeedsEnable) { EnableSandboxFeature(); return; }
 
@@ -898,12 +1167,53 @@ namespace ParaDesk.Shell
                 return;
             }
 
-            if (Providers.SandboxProvider.IsRunning())
+            if (!Providers.SandboxProvider.HasClient())
             {
-                Info(L.T("沙盒桌面已在运行。系统同时只允许一个沙盒实例。"));
+                ConfirmAndLaunchSandbox();
                 return;
             }
 
+            // 进程在不代表沙盒在：上次启动失败后会留下一个报错窗口，
+            // 不先关掉它就无法重试
+            bool failed = false, closed = false;
+            RunSandboxWork(delegate
+            {
+                failed = Providers.SandboxProvider.ReadFailure() != null;
+                if (failed) closed = Providers.SandboxProvider.CloseFailedWindow();
+            }, delegate
+            {
+                if (!failed) Info(L.T("沙盒桌面已在运行。"));
+                else if (!closed) Warn(L.T("请先关闭沙盒报错窗口，再重试。"));
+                else ConfirmAndLaunchSandbox();
+            });
+        }
+
+        /// <summary>后台执行沙盒相关的耗时操作，完成后回界面线程；期间按钮置灰。</summary>
+        private void RunSandboxWork(Action work, Action done)
+        {
+            _sandboxStarting = true;
+            RefreshAll();
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try { work(); }
+                catch (Exception ex) { Log.Error("沙盒后台操作失败", ex); }
+
+                try
+                {
+                    Dispatcher.BeginInvoke((Action)delegate
+                    {
+                        _sandboxStarting = false;
+                        if (_closed) return;
+                        RefreshAll();
+                        done();
+                    });
+                }
+                catch (Exception ex) { Log.Error("回填沙盒结果失败", ex); }
+            });
+        }
+
+        private void ConfirmAndLaunchSandbox()
+        {
             // 默认把「文档」映射进去，作为与主机交换文件的通道
             string shared = System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
@@ -916,18 +1226,33 @@ namespace ParaDesk.Shell
             }
 
             var confirm = MessageBox.Show(this,
-                L.T("沙盒桌面是即抛环境：关闭后里面的一切都会丢失，且与主桌面不共享文件。") + "\r\n\r\n" +
-                (shared != null ? L.T("已为你映射共享文件夹（可读写）：") + "\r\n" + shared + "\r\n\r\n" : "") +
-                L.T("若你要的是「AI 接着我的工作继续干」，请用分身桌面而不是沙盒。") + "\r\n\r\n" +
+                L.T("关闭沙盒后，其中的内容会全部丢失。") + "\r\n\r\n" +
+                (shared != null ? L.T("共享文件夹（可读写）：") + "\r\n" + shared + "\r\n\r\n" : "") +
                 L.T("确定启动吗？"),
                 AppInfo.ProductName, MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes) return;
 
             string cfg;
             string err = Providers.SandboxProvider.Launch(shared, true, 4096, out cfg);
-            if (err != null) Warn(err);
-            else Info(L.T("沙盒桌面正在启动，首次启动需要一点时间。"));
-            RefreshAll();
+            if (err != null)
+            {
+                Warn(err);
+                RefreshAll();
+                return;
+            }
+
+            string failure = null;
+            RunSandboxWork(
+                delegate { failure = Providers.SandboxProvider.WaitForFailure(); },
+                delegate
+                {
+                    if (failure != null) { OnSandboxFailed(failure); return; }
+                    if (!string.IsNullOrEmpty(_app.Settings.SandboxRepairStage))
+                    {
+                        SandboxRepair.SetStage(_app.Settings, null);
+                        RefreshAll();
+                    }
+                });
         }
 
         // ---------------- 剪贴板 / 浏览器 ----------------
@@ -979,8 +1304,8 @@ namespace ParaDesk.Shell
             }
 
             string msg = L.T("已在桌面创建以下快捷方式：") + "\r\n\r\n" + ok + "\r\n" +
-                         L.T("用它启动的浏览器使用独立配置，可与主桌面的浏览器同时运行。") + "\r\n" +
-                         L.T("把它拖进分身桌面里使用即可（两边共用同一个桌面文件夹）。");
+                         L.T("使用独立配置，可与主桌面的浏览器同时运行。") + "\r\n" +
+                         L.T("请在分身桌面中打开。");
             if (bad.Length > 0) msg += "\r\n\r\n" + L.T("以下未能创建：") + "\r\n" + bad;
             Info(msg);
         }
@@ -1227,7 +1552,6 @@ namespace ParaDesk.Shell
                 SelectChoice(CbRecSegment, o.SegmentMinutes);
                 CbRecBitrate.SelectedIndex = BitrateIndex(o.BitrateMbps);
 
-                RecAudioHint.Text = L.T("系统声音包含本机全部播放；麦克风需允许桌面应用访问。");
                 CbRecAudio.IsEnabled = !busy;
 
                 CbRecTarget.IsEnabled = !busy;
@@ -1256,17 +1580,14 @@ namespace ParaDesk.Shell
                 : state == Recording.RecorderState.Stopping ? L.T("正在保存录制…")
                 : _app.IsRecordingPaused ? L.T("录制已暂停")
                 : busy ? L.T("正在录制") : L.T("未在录制");
-            RecDetail.Text = busy
-                ? L.T("录制中的目标：") + (_app.RecordingTargetName ?? "—")
-                : L.T("选择目标后点「开始录制」。");
-            RecIcon.Symbol = busy
-                ? global::Wpf.Ui.Controls.SymbolRegular.Record24
-                : global::Wpf.Ui.Controls.SymbolRegular.Video24;
+            SetHint(RecDetail, busy ? L.T("录制中的目标：") + (_app.RecordingTargetName ?? "—") : null);
+            RecIcon.Muted = !busy;
             RecElapsed.Text = busy ? FormatDuration(_app.RecordingElapsed) : "";
 
-            RecIcon.Foreground = tone.Fore;
-            RecIconBg.Background = tone.Tint;
-            RecElapsed.Foreground = tone.Fore;
+            RecElapsed.SetResourceReference(TextBlock.ForegroundProperty, tone.Fore);
+
+            RailRecord.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+            RailRecordTime.Text = RecElapsed.Text;
         }
 
         private string SelectedTargetKey()
@@ -1695,8 +2016,7 @@ namespace ParaDesk.Shell
             else
             {
                 SetBar(HotkeyBar, global::Wpf.Ui.Controls.InfoBarSeverity.Success,
-                    L.T("热键已生效"),
-                    L.T("现在可以在任何程序里使用这些组合键。"));
+                    L.T("热键已生效"), "");
             }
         }
 
@@ -1869,10 +2189,15 @@ namespace ParaDesk.Shell
         {
             if (_loading) return;
             var s = _app.Settings;
-            s.RunAtStartup = SwStartup.IsChecked == true;
-            if (!StartupRegistration.SetEnabled(s.RunAtStartup, s.StartMinimized))
-                Warn(L.T("设置开机自启失败，详见日志。"));
+            bool requested = SwStartup.IsChecked == true;
+            bool saved = StartupRegistration.SetEnabled(requested, s.StartMinimized);
+            s.RunAtStartup = StartupRegistration.IsEnabled();
+            _loading = true;
+            try { SwStartup.IsChecked = s.RunAtStartup; }
+            finally { _loading = false; }
             SettingsStore.Save(s);
+            if (!saved || s.RunAtStartup != requested)
+                Warn(L.T("设置开机自启失败，详见日志。"));
         }
 
         private void OnStartMinimized(object sender, RoutedEventArgs e)
@@ -1891,18 +2216,35 @@ namespace ParaDesk.Shell
             if (_loading) return;
             var s = _app.Settings;
             s.AutoStartDesktop = SwAutoStartDesktop.IsChecked == true;
-            s.CheckUpdates = SwCheckUpdates.IsChecked == true;
             s.AutoReattach = SwAutoReattach.IsChecked == true;
             s.ConfirmBeforeClose = SwConfirmClose.IsChecked == true;
             s.AutoLogoffOnShutdown = SwLogoffOnShutdown.IsChecked == true;
             SettingsStore.Save(s);
         }
 
+        private sealed class LanguageOption
+        {
+            public string Code { get; }
+            public string Name { get; }
+            public Uri Icon { get; }
+
+            public LanguageOption(L.Language language)
+            {
+                Code = language.Code;
+                Name = language.Name;
+                Icon = new Uri("pack://application:,,,/ParaDesk;component/Assets/Flags/" + language.Flag + ".png");
+            }
+        }
+
+        private void PopulateLanguages()
+        {
+            CbLanguage.ItemsSource = Array.ConvertAll(L.Languages, language => new LanguageOption(language));
+        }
+
         private void OnLanguage(object sender, SelectionChangedEventArgs e)
         {
-            if (_loading) return;
-            string lang = CbLanguage.SelectedIndex == 1 ? "zh"
-                        : CbLanguage.SelectedIndex == 2 ? "en" : "auto";
+            if (_loading || e.AddedItems.Count != 1 || !(e.AddedItems[0] is LanguageOption option)) return;
+            string lang = option.Code;
             if (_app.Settings.Language == lang) return;
 
             _app.Settings.Language = lang;
@@ -1919,175 +2261,6 @@ namespace ParaDesk.Shell
             if (_loading) return;
             _app.Settings.MinimizeToTray = SwTray.IsChecked == true;
             SettingsStore.Save(_app.Settings);
-        }
-
-        private void OnCopyClaudeHooks(object sender, RoutedEventArgs e)
-        {
-            if (!CopyToClipboard(BuildClaudeHooksJson())) return;
-            ShowBar(AiBar, global::Wpf.Ui.Controls.InfoBarSeverity.Success,
-                L.T("已复制 Claude Code 通知配置"),
-                L.T("把其中的 hooks 合并进 Claude Code 的 settings.json（用户级在 ~/.claude/settings.json，也可以放项目里的 .claude/settings.json）。之后任务完成或需要你确认时，主屏会收到提醒。"));
-        }
-
-        private void OnCopyCliUsage(object sender, RoutedEventArgs e)
-        {
-            if (!CopyToClipboard(BuildCliUsage())) return;
-            ShowBar(AiBar, global::Wpf.Ui.Controls.InfoBarSeverity.Success,
-                L.T("已复制命令行用法"),
-                L.T("可以直接贴给分身桌面里的 agent，或写进项目的说明文件，让它在需要时叫你。"));
-        }
-
-        private static string BuildClaudeHooksJson()
-        {
-            string exe = "\"" + AppInfo.ExecutablePath + "\"";
-            string done = exe + " --notify --title \"Claude Code\" --body \"" + L.T("任务完成") + "\" --sound";
-            string ask = exe + " --notify --title \"Claude Code\" --body \"" + L.T("需要你确认") + "\" --level warn --sound";
-
-            var sb = new StringBuilder();
-            sb.Append("{\r\n");
-            sb.Append("  \"hooks\": {\r\n");
-            sb.Append("    \"Stop\": [ { \"hooks\": [ { \"type\": \"command\", \"command\": ")
-              .Append(JsonString(done)).Append(" } ] } ],\r\n");
-            sb.Append("    \"Notification\": [ { \"hooks\": [ { \"type\": \"command\", \"command\": ")
-              .Append(JsonString(ask)).Append(" } ] } ]\r\n");
-            sb.Append("  }\r\n");
-            sb.Append("}\r\n");
-            return sb.ToString();
-        }
-
-        private static string BuildCliUsage()
-        {
-            string exe = "\"" + AppInfo.ExecutablePath + "\"";
-            var sb = new StringBuilder();
-            sb.Append("# ").Append(L.T("ParaDesk 命令行（分身桌面里也能用）。PowerShell 里要在路径前加 & ，例如 & \"...\\ParaDesk.exe\" --status")).Append("\r\n\r\n");
-            sb.Append("# ").Append(L.T("查询状态；加 --json 输出 JSON。退出码 3 表示 ParaDesk 没在运行")).Append("\r\n");
-            sb.Append(exe).Append(" --status\r\n\r\n");
-            sb.Append("# ").Append(L.T("在主屏提醒你（--level warn / error 用醒目样式，--sound 响一声）")).Append("\r\n");
-            sb.Append(exe).Append(" --notify --title \"Claude Code\" --body \"").Append(L.T("任务完成")).Append("\" --sound\r\n\r\n");
-            sb.Append("# ").Append(L.T("截图，输出文件路径")).Append("\r\n");
-            sb.Append(exe).Append(" --screenshot\r\n\r\n");
-            sb.Append("# ").Append(L.T("开始 / 停止录制")).Append("\r\n");
-            sb.Append(exe).Append(" --record start\r\n");
-            sb.Append(exe).Append(" --record stop\r\n\r\n");
-            sb.Append("# ").Append(L.T("列出全部命令")).Append("\r\n");
-            sb.Append(exe).Append(" --help\r\n");
-            return sb.ToString();
-        }
-
-        private static string JsonString(string s)
-        {
-            var sb = new StringBuilder("\"");
-            foreach (char c in s ?? "")
-            {
-                switch (c)
-                {
-                    case '\\': sb.Append("\\\\"); break;
-                    case '"': sb.Append("\\\""); break;
-                    case '\r': sb.Append("\\r"); break;
-                    case '\n': sb.Append("\\n"); break;
-                    case '\t': sb.Append("\\t"); break;
-                    default:
-                        if (c < 0x20) sb.Append("\\u").Append(((int)c).ToString("x4"));
-                        else sb.Append(c);
-                        break;
-                }
-            }
-            return sb.Append('"').ToString();
-        }
-
-        private bool CopyToClipboard(string text)
-        {
-            try
-            {
-                System.Windows.Clipboard.SetText(text);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                Log.Warn("写入剪贴板失败: " + ex.Message);
-                ShowBar(AiBar, global::Wpf.Ui.Controls.InfoBarSeverity.Error,
-                    L.T("复制失败"), L.T("剪贴板正被其它程序占用，请稍后再试。"));
-                return false;
-            }
-        }
-
-        private bool _updateBusy;
-        private string _updateUrl;
-
-        private void OnCheckUpdate(object sender, RoutedEventArgs e)
-        {
-            if (_updateBusy) return;
-            _updateBusy = true;
-            BtnCheckUpdate.IsEnabled = false;
-            BtnCheckUpdate.Content = L.T("正在检查…");
-            BtnOpenDownload.Visibility = Visibility.Collapsed;
-            HideBar(UpdateBar);
-
-            try
-            {
-                UpdateChecker.CheckAsync(delegate(UpdateInfo info, string err)
-                {
-                    try { Dispatcher.BeginInvoke((Action)delegate { OnUpdateChecked(info, err); }); }
-                    catch (Exception ex) { Log.Error("回填更新检查结果失败", ex); }
-                });
-            }
-            catch (Exception ex)
-            {
-                Log.Error("发起更新检查失败", ex);
-                OnUpdateChecked(null, ex.Message);
-            }
-        }
-
-        private void OnUpdateChecked(UpdateInfo info, string err)
-        {
-            _updateBusy = false;
-            if (_closed) return;
-            BtnCheckUpdate.IsEnabled = true;
-            BtnCheckUpdate.Content = L.T("检查更新");
-
-            if (info == null)
-            {
-                ShowBar(UpdateBar, global::Wpf.Ui.Controls.InfoBarSeverity.Warning,
-                    L.T("检查更新失败"), err ?? L.T("详见日志。"));
-                return;
-            }
-
-            if (info.IsNewer)
-            {
-                _updateUrl = SafeReleaseUrl(info.Url);
-                BtnOpenDownload.Visibility = Visibility.Visible;
-                ShowBar(UpdateBar, global::Wpf.Ui.Controls.InfoBarSeverity.Success,
-                    string.Format(L.T("发现新版本 {0}"), info.LatestVersion),
-                    string.Format(L.T("当前版本 {0}。点「打开下载页」前往 GitHub 下载。"), AppInfo.Version));
-            }
-            else
-            {
-                ShowBar(UpdateBar, global::Wpf.Ui.Controls.InfoBarSeverity.Success,
-                    L.T("已是最新版本"),
-                    string.Format(L.T("当前版本 {0}，GitHub 上最新发布为 {1}。"), AppInfo.Version, info.LatestVersion));
-            }
-        }
-
-        private static string SafeReleaseUrl(string url)
-        {
-            Uri u;
-            if (!string.IsNullOrEmpty(url) && Uri.TryCreate(url, UriKind.Absolute, out u) &&
-                u.Scheme == Uri.UriSchemeHttps &&
-                (string.Equals(u.Host, "github.com", StringComparison.OrdinalIgnoreCase) ||
-                 u.Host.EndsWith(".github.com", StringComparison.OrdinalIgnoreCase)))
-                return u.AbsoluteUri;
-            return UpdateChecker.ReleasesPage;
-        }
-
-        private void OnOpenDownload(object sender, RoutedEventArgs e)
-        {
-            string url = _updateUrl ?? UpdateChecker.ReleasesPage;
-            try { System.Diagnostics.Process.Start(url); }
-            catch (Exception ex)
-            {
-                Log.Error("打开下载页失败", ex);
-                Warn(L.T("无法打开浏览器，请手动访问：") + "\r\n" + url);
-            }
         }
 
         private void OnCredentials(object sender, RoutedEventArgs e)
@@ -2159,6 +2332,7 @@ namespace ParaDesk.Shell
         protected override void OnClosed(EventArgs e)
         {
             _closed = true;
+            _updateCancellation?.Cancel();
             if (_refreshTimer != null) _refreshTimer.Stop();
             if (_startupSaveTimer != null) _startupSaveTimer.Stop();
             base.OnClosed(e);
@@ -2298,56 +2472,35 @@ namespace ParaDesk.Shell
             return string.IsNullOrEmpty(device) ? "" : device.Replace(@"\\.\", "");
         }
 
-        /// <summary>分辨率卡片副标题：把"目标显示器"换成点名的那块屏。</summary>
-        private void UpdateResolutionHint(List<MonitorInfo> mons, DesktopProfile p)
+        /// <summary>目标显示器卡片的副标题：只在选择与实际不一致、或用户可能找不到出路时才出现。</summary>
+        private void UpdateMonitorHint(List<MonitorInfo> mons, DesktopProfile p)
         {
-            var m = string.IsNullOrEmpty(p.MonitorDevice)
-                ? MonitorService.Resolve(null)
-                : MonitorService.Find(mons, p.MonitorDevice);
-
-            ResolutionHint.Text = m != null
-                ? string.Format(L.T("即时生效；固定分辨率选项取自 {0}"), MonitorNaming.NameOf(m))
-                : L.T("连接时即时生效；窗口模式下可跟随窗口大小");
-        }
-
-        /// <summary>目标显示器卡片的副标题——把当前处境一句话讲清楚。</summary>
-        private void UpdateMonitorHint(List<MonitorInfo> mons, DesktopProfile p, bool attached)
-        {
-            string activeDev = _app.ActiveMonitorDevice;
-
-            bool detached = !string.IsNullOrEmpty(p.MonitorDevice) &&
-                            MonitorService.Find(mons, p.MonitorDevice) == null;
-
-            if (detached)
+            string hint = null;
+            if (!string.IsNullOrEmpty(p.MonitorDevice) && MonitorService.Find(mons, p.MonitorDevice) == null)
             {
                 var now = MonitorService.Resolve(p.MonitorDevice);
-                MonitorHint.Text = now != null
+                hint = now != null
                     ? string.Format(L.T("{0} 已断开，画面暂时放在 {1}；插回后会自动回到原屏。"),
                                     ShortDevice(p.MonitorDevice), MonitorNaming.NameOf(now))
                     : string.Format(L.T("{0} 已断开。"), ShortDevice(p.MonitorDevice));
             }
             else if (mons.Count <= 1)
             {
-                MonitorHint.Text = L.T("当前仅一块屏幕；用热键或「收起桌面」切回主桌面。");
-            }
-            else if (attached && !string.IsNullOrEmpty(activeDev))
-            {
-                var m = MonitorService.Find(mons, activeDev);
-                MonitorHint.Text = m != null
-                    ? string.Format(L.T("分身桌面正显示在 {0} 上；换一块会立刻搬过去。"), MonitorNaming.NameOf(m))
-                    : L.T("分身桌面正在运行；换一块屏会立刻搬过去。");
+                hint = L.T("当前仅一块屏幕；用热键或「收起桌面」切回主桌面。");
             }
             else if (string.IsNullOrEmpty(p.MonitorDevice))
             {
                 var fallback = MonitorService.Resolve(null);
-                MonitorHint.Text = fallback != null
-                    ? string.Format(L.T("未指定时用主屏之外的第一块，现在是 {0}。"), MonitorNaming.NameOf(fallback))
-                    : L.T("分辨率和缩放选项取自此屏幕。");
+                if (fallback != null) hint = string.Format(L.T("当前自动选择：{0}"), MonitorNaming.NameOf(fallback));
             }
-            else
-            {
-                MonitorHint.Text = L.T("分辨率和缩放选项取自此屏幕。");
-            }
+            SetHint(MonitorHint, hint);
+        }
+
+        /// <summary>没有内容的说明不占位置。</summary>
+        private static void SetHint(TextBlock block, string text)
+        {
+            block.Text = text ?? "";
+            block.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
         }
 
         // ---------------- 由显示器能力驱动的选项 ----------------

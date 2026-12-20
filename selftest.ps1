@@ -2,9 +2,6 @@
 [CmdletBinding()]
 param(
     [switch]$Quick,
-    # spike 会真的建立一次子会话连接，可能需要人工输入一次凭据，
-    # 因此默认不跑——无人值守时它只会超时，不代表功能有问题。
-    [switch]$IncludeInteractive,
     [switch]$Release,
     [string]$Exe = '',
     [switch]$Force,
@@ -117,11 +114,6 @@ Invoke-Check '纯逻辑 (--logictest)'      @('--logictest')    60
 Invoke-Check '本地化字典 (--i18ntest)'   @('--i18ntest')     30
 # 守护必须"该关的关、不该动的别动"——后半条比前半条更要紧
 Invoke-Check '子会话守护 (--dlgtest)'    @('--dlgtest')      60
-
-if ($IncludeInteractive) {
-    Write-Host '注意：显示能力验证会建立真实的子会话连接，可能需要你输入一次凭据。' -ForegroundColor Yellow
-    Invoke-Check '显示能力验证 (--spike)' @('--spike') 180
-}
 
 if (-not $Quick) {
     Invoke-Check '录制与音频 (--rectest)'       @('--rectest', '12') 180

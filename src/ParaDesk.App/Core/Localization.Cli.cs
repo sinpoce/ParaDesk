@@ -6,6 +6,13 @@ namespace ParaDesk.Core
     {
         static partial void AddCli(Action<string, string> Add)
         {
+            Add("列出桌面方案，星号表示当前方案。", "List desktop profiles. An asterisk marks the active profile.");
+            Add("通过标准输入输出运行 MCP 服务。", "Run the MCP server over standard input and output.");
+            Add("输出 MCP 客户端配置。", "Print MCP client configuration.");
+            Add("允许客户端控制桌面、截图和录制。", "Allows desktop control, screenshots and recording.");
+            Add("复制配置", "Copy configuration");
+            Add("在 PowerShell 中查询当前状态。", "Check current status in PowerShell.");
+            Add("复制命令", "Copy command");
             Add("{0} 不能在分身桌面内运行，请回到主桌面打开。",
                 "{0} cannot run inside the parallel desktop. Please open it from your main desktop.");
             Add("{0} 已经在运行（请查看系统托盘）。", "{0} is already running (check the system tray).");
@@ -87,9 +94,6 @@ namespace ParaDesk.Core
                 "Recording self-test: really records one monitor for a while (the primary monitor for 10 s by default; 3-120 s allowed). --monitor N picks monitor N (counting from 1, as in \"Monitor N\" in the app).");
             Add("录制内容自检：录一个已知画面并逐帧核对颜色。",
                 "Recording content self-test: records a known pattern and checks the frame colors.");
-            Add("动态分辨率技术验证（开发用，会真实连接一次子会话）。",
-                "Dynamic resolution spike (for development; really connects to a child session once).");
-            Add("导出 WPF 资源键（开发用）。", "Dump WPF resource keys (for development).");
             Add("显示本帮助。", "Show this help.");
             Add("显示版本号。", "Show the version.");
             Add("界面启动参数：", "UI startup options:");

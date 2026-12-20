@@ -23,7 +23,7 @@
     <Product>ParaDesk</Product>
     <AssemblyTitle>ParaDesk 分身桌面</AssemblyTitle>
     <Company>ParaDesk</Company>
-    <Version>1.2.1</Version>
+    <Version>2.0.0</Version>
     <NeutralLanguage>zh-CN</NeutralLanguage>
     <SatelliteResourceLanguages>zh-CN;en</SatelliteResourceLanguages>
     <DebugType>embedded</DebugType>
@@ -32,10 +32,19 @@
   <ItemGroup>
     <!-- 同一个 .ico 既做 exe 图标，也作为资源供 WPF 窗口引用 -->
     <Resource Include="paradesk.ico" />
+    <EmbeddedResource Include="Assets\Flags\LICENSE.txt" />
+    <EmbeddedResource Include="Core\Locales\*.tsv" LogicalName="ParaDesk.Locales.%(Filename)%(Extension)" WithCulture="false" />
+    <!-- 界面用图：窗口背景、显示器里的壁纸、软件图标大图 -->
+    <Resource Include="Assets\*.jpg;Assets\*.png;Assets\Flags\*.png" />
   </ItemGroup>
 
   <ItemGroup>
     <Reference Include="System.ServiceProcess" />
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
+    <!-- 读取 Windows 沙盒窗口上的启动错误 -->
+    <Reference Include="UIAutomationClient" />
+    <Reference Include="UIAutomationTypes" />
     <!-- 诊断包打 zip -->
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
@@ -64,4 +73,16 @@
     <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
   </PropertyGroup>
 
+  <!-- Console entry point shares the app assembly. PowerShell waits for console apps and sets LASTEXITCODE. -->
+  <Target Name="BuildConsoleEntry" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="$(TargetPath);$(MSBuildProjectDirectory)\..\ParaDesk.Cli\Program.cs;$(MSBuildProjectFullPath)"
+          Outputs="$(TargetDir)paradesk-cli.exe">
+    <Csc Sources="$(MSBuildProjectDirectory)\..\ParaDesk.Cli\Program.cs"
+         References="@(ReferencePath);$(TargetPath)" NoStandardLib="true" NoConfig="true"
+         TargetType="exe" Platform="$(PlatformTarget)" Win32Icon="$(ApplicationIcon)"
+         OutputAssembly="$(TargetDir)paradesk-cli.exe" />
+    <ItemGroup>
+      <FileWrites Include="$(TargetDir)paradesk-cli.exe" />
+    </ItemGroup>
+  </Target>
 </Project>

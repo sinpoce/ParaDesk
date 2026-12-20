@@ -1,0 +1,40 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- 品牌配色（深色）。键名在深浅两份里必须一致，由 WpfHost 按系统主题切换。
+         面板类颜色带透明度，压在窗口背景图上才有层次；文字对比度按最不利的背景位置核过。 -->
+    <ImageBrush x:Key="PdBackdrop" ImageSource="pack://application:,,,/ParaDesk;component/Assets/backdrop-dark.jpg" Stretch="UniformToFill"/>
+    <SolidColorBrush x:Key="PdRail" Color="#0FFFFFFF"/>
+    <SolidColorBrush x:Key="PdSurface" Color="#141A28"/>
+    <SolidColorBrush x:Key="PdPanel" Color="#12FFFFFF"/>
+    <SolidColorBrush x:Key="PdLine" Color="#17FFFFFF"/>
+    <SolidColorBrush x:Key="PdControl" Color="#1AFFFFFF"/>
+    <SolidColorBrush x:Key="PdControlHover" Color="#29FFFFFF"/>
+    <SolidColorBrush x:Key="PdControlLine" Color="#24FFFFFF"/>
+    <SolidColorBrush x:Key="PdText" Color="#F5F6FA"/>
+    <SolidColorBrush x:Key="PdTextMuted" Color="#A7AFC0"/>
+    <SolidColorBrush x:Key="PdBrand" Color="#6CB0FF"/>
+    <SolidColorBrush x:Key="PdHover" Color="#14FFFFFF"/>
+    <SolidColorBrush x:Key="PdTrack" Color="#33FFFFFF"/>
+    <SolidColorBrush x:Key="PdGreen" Color="#4CD07A"/>
+    <SolidColorBrush x:Key="PdAmber" Color="#FFB84D"/>
+    <SolidColorBrush x:Key="PdRed" Color="#FF7B72"/>
+    <SolidColorBrush x:Key="PdGray" Color="#8E97A9"/>
+    <SolidColorBrush x:Key="PdBrandTint" Color="#2E6CB0FF"/>
+    <SolidColorBrush x:Key="PdGreenTint" Color="#2B4CD07A"/>
+    <SolidColorBrush x:Key="PdAmberTint" Color="#2BFFB84D"/>
+    <SolidColorBrush x:Key="PdRedTint" Color="#2BFF7B72"/>
+    <SolidColorBrush x:Key="PdGrayTint" Color="#26A9B8D0"/>
+
+    <!-- 覆盖控件库自带的颜色与圆角，键名由库决定 -->
+    <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+    <SolidColorBrush x:Key="InfoBarInformationalSeverityBackgroundBrush" Color="#33407FD6"/>
+    <SolidColorBrush x:Key="InfoBarSuccessSeverityBackgroundBrush" Color="#332FA35C"/>
+    <SolidColorBrush x:Key="InfoBarWarningSeverityBackgroundBrush" Color="#33C98A22"/>
+    <SolidColorBrush x:Key="InfoBarErrorSeverityBackgroundBrush" Color="#33D2524A"/>
+    <SolidColorBrush x:Key="ButtonBackground" Color="#1FFFFFFF"/>
+    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#2EFFFFFF"/>
+    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#14FFFFFF"/>
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#1FFFFFFF"/>
+    <SolidColorBrush x:Key="ControlElevationBorderBrush" Color="#1FFFFFFF"/>
+</ResourceDictionary>

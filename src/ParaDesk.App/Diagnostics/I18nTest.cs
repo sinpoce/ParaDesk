@@ -33,6 +33,49 @@ namespace ParaDesk.Diagnostics
 
             var map = L.Snapshot();
             sb.AppendLine("词条总数           = " + map.Count);
+            foreach (var language in L.Languages)
+            {
+                string lang = language.Code;
+                if (lang == "auto" || lang == "zh" || lang == "en") continue;
+                var locale = System.Globalization.CultureInfo.GetCultureInfo(language.Culture);
+                if (L.Resolve("auto", locale) != lang || L.Resolve(lang, System.Globalization.CultureInfo.InvariantCulture) != lang)
+                {
+                    sb.AppendLine("语言识别错误: " + lang);
+                    problems++;
+                }
+                var translations = L.LoadTranslations(lang);
+                sb.AppendLine(lang + " = " + translations.Count);
+                if (translations.Count != map.Count) problems++;
+                foreach (string key in map.Keys)
+                {
+                    string value;
+                    if (translations.TryGetValue(key, out value) && !string.IsNullOrWhiteSpace(value)
+                        && SameSlots(Slots(key), Slots(value)))
+                    {
+                        try
+                        {
+                            string.Format(value, new object[10]);
+                            continue;
+                        }
+                        catch (FormatException) { }
+                    }
+                    sb.AppendLine(lang + " 缺失或格式错误: " + Trim(key));
+                    problems++;
+                }
+            }
+            foreach (var sample in new Dictionary<string, string>
+            {
+                { "ja-JP", "ja" }, { "ko-KR", "ko" }, { "zh-TW", "zh-Hant" },
+                { "zh-HK", "zh-Hant" }, { "zh-MO", "zh-Hant" }, { "zh-CN", "zh" },
+                { "zh-SG", "zh" }, { "en-US", "en" }, { "fr-CA", "fr" },
+                { "de-AT", "de" }, { "es-MX", "es" }, { "pt-BR", "en" }
+            })
+            {
+                var culture = System.Globalization.CultureInfo.GetCultureInfo(sample.Key);
+                if (L.Resolve("auto", culture) == sample.Value && L.Resolve("ko", culture) == "ko") continue;
+                sb.AppendLine("语言识别错误: " + sample.Key);
+                problems++;
+            }
 
             int mismatched = 0;
             foreach (var kv in map)

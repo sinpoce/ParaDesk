@@ -146,6 +146,14 @@ namespace ParaDesk.Rdp
 
         public event EventHandler BoundsSaved;
 
+        // 与主窗口共用多尺寸图标，让 WinForms 按标题栏和任务栏的尺寸选取图像。
+        private static readonly Lazy<Icon> WindowIcon = new Lazy<Icon>(() =>
+        {
+            var uri = new Uri("pack://application:,,,/ParaDesk;component/paradesk.ico");
+            using (var stream = System.Windows.Application.GetResourceStream(uri).Stream)
+                return new Icon(stream);
+        });
+
         public DesktopSurface(DesktopProfile profile, MonitorInfo monitor)
         {
             _profile = profile;
@@ -155,6 +163,7 @@ namespace ParaDesk.Rdp
             _uiContext = new WindowsFormsSynchronizationContext();
 
             Text = L.T(AppInfo.Title);
+            Icon = WindowIcon.Value;
             BackColor = Color.Black;
             StartPosition = FormStartPosition.Manual;
             // ShowInTaskbar 只能在句柄创建前设定：它的 setter 会 RecreateHandle()，

@@ -25,17 +25,11 @@ namespace ParaDesk.Native
         public static extern bool WTSLogoffSession(IntPtr hServer, uint sessionId,
             [MarshalAs(UnmanagedType.Bool)] bool wait);
 
-        [DllImport("wtsapi32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool WTSDisconnectSession(IntPtr hServer, uint sessionId,
-            [MarshalAs(UnmanagedType.Bool)] bool wait);
-
         /// <summary>未公开：返回子会话命名管道路径。用于在不建界面的前提下自检通道可用性。</summary>
         [DllImport("winsta.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern int WinStationCreateChildSessionTransport(StringBuilder path, int len);
 
         public const uint NoChildSession = 0xFFFFFFFF;
-        public const int ErrorNotFound = 1168;
 
         // ---------- 进程 / 会话 ----------
 
@@ -46,25 +40,20 @@ namespace ParaDesk.Native
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool ProcessIdToSessionId(uint dwProcessId, out uint pSessionId);
 
+        [DllImport("kernel32.dll")]
+        public static extern uint WTSGetActiveConsoleSessionId();
+
         // ---------- 窗口 / 显示 ----------
 
         [DllImport("user32.dll")]
         public static extern uint GetDpiForWindow(IntPtr hwnd);
-
-        [DllImport("user32.dll")]
-        public static extern int GetSystemMetrics(int nIndex);
 
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter,
             int X, int Y, int cx, int cy, uint uFlags);
 
-        public const int SM_REMOTESESSION = 0x1000;
-
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
-        public static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
-        public const uint SWP_NOSIZE = 0x0001;
-        public const uint SWP_NOMOVE = 0x0002;
         public const uint SWP_NOACTIVATE = 0x0010;
 
         // ---------- 全局热键 ----------
@@ -96,7 +85,6 @@ namespace ParaDesk.Native
 
         public const int WM_QUERYENDSESSION = 0x0011;
         public const int WM_ENDSESSION = 0x0016;
-        public const int WM_DISPLAYCHANGE = 0x007E;
         public const int WM_WINDOWPOSCHANGING = 0x0046;
 
         // ---------- View-only（输入拦截） ----------
@@ -112,18 +100,10 @@ namespace ParaDesk.Native
         public static extern bool EnableWindow(IntPtr hWnd, [MarshalAs(UnmanagedType.Bool)] bool bEnable);
 
         [DllImport("user32.dll", SetLastError = true)]
-        public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
-
-        [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint crKey, byte bAlpha, uint dwFlags);
 
-        public const int GWL_EXSTYLE = -20;
         public const int WS_EX_LAYERED = 0x00080000;
-        public const int WS_EX_TRANSPARENT = 0x00000020;
         public const int WS_EX_TOOLWINDOW = 0x00000080;
         public const int WS_EX_NOACTIVATE = 0x08000000;
         public const uint LWA_ALPHA = 0x00000002;

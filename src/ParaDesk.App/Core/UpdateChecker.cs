@@ -5,7 +5,6 @@ using System.Net;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
-using System.Threading;
 
 namespace ParaDesk.Core
 {
@@ -14,6 +13,17 @@ namespace ParaDesk.Core
         public string LatestVersion { get; set; }
         public string Url { get; set; }
         public bool IsNewer { get; set; }
+        public string Tag;
+        public ReleaseAsset[] Assets;
+    }
+
+    [DataContract]
+    internal sealed class ReleaseAsset
+    {
+        [DataMember(Name = "name")] public string Name;
+        [DataMember(Name = "size")] public long Size;
+        [DataMember(Name = "digest")] public string Digest;
+        [DataMember(Name = "state")] public string State;
     }
 
     internal static class UpdateChecker
@@ -22,40 +32,13 @@ namespace ParaDesk.Core
 
         internal const string LatestReleaseApi = "https://api.github.com/repos/sinpoce/ParaDesk/releases/latest";
 
-        private const int TimeoutMs = 10000;
+        internal const string MirrorBase = "https://paradesk-updates.sinpoces.workers.dev";
+        internal const string MirrorApi = MirrorBase + "/latest.json";
+        internal const string MirrorInstaller = MirrorBase + "/" + AutoUpdater.Installer;
 
         private const int MaxResponseBytes = 1024 * 1024;
 
-        public static void CheckAsync(Action<UpdateInfo, string> done)
-        {
-            if (done == null) return;
-            ThreadPool.QueueUserWorkItem(delegate
-            {
-                UpdateInfo info = null;
-                string error = null;
-                try
-                {
-                    info = FetchLatest(out error);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error("检查更新异常", ex);
-                    info = null;
-                    error = string.Format(L.T("检查更新时出错：{0}"), ex.Message);
-                }
-
-                if (info == null && error == null) error = L.T("无法解析 GitHub 的返回内容。");
-                if (info != null) error = null;
-
-                try { done(info, error); }
-                catch (Exception ex)
-                {
-                    Log.Error("更新检查回调异常", ex);
-                }
-            });
-        }
-
-        private static UpdateInfo FetchLatest(out string error)
+        internal static UpdateInfo FetchLatest(out string error)
         {
             error = null;
 
@@ -70,48 +53,50 @@ namespace ParaDesk.Core
             }
             catch (Exception ex) { Log.Debug("启用 TLS 1.2 失败: " + ex.Message); }
 
-            var req = (HttpWebRequest)WebRequest.Create(LatestReleaseApi);
-            req.Method = "GET";
-            req.UserAgent = AppInfo.ProductName + "/" + AppInfo.Version;
-            req.Accept = "application/vnd.github+json";
-            req.Timeout = TimeoutMs;
-            req.ReadWriteTimeout = TimeoutMs;
-            req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-            req.AllowAutoRedirect = true;
+            return FetchWithFallback(FetchFrom, out error);
+        }
 
-            byte[] body;
-            try
+        internal static UpdateInfo FetchWithFallback(Func<string, UpdateInfo> fetch, out string error)
+        {
+            error = null;
+            foreach (string endpoint in new[] { MirrorApi, LatestReleaseApi })
             {
-                using (var resp = (HttpWebResponse)req.GetResponse())
-                using (var stream = resp.GetResponseStream())
+                try
                 {
-                    body = ReadBounded(stream, MaxResponseBytes);
+                    var info = fetch(endpoint);
+                    if (info == null || AutoUpdater.FindInstaller(info) == null)
+                        throw new InvalidDataException("Missing stable installer metadata");
+                    Log.Info("检查更新：" + new Uri(endpoint).Host + " " + info.LatestVersion + "，当前 " + AppInfo.Version);
+                    error = null;
+                    return info;
+                }
+                catch (Exception ex) when (ex is WebException || ex is IOException || ex is InvalidDataException ||
+                                           ex is TimeoutException)
+                {
+                    var web = ex as WebException;
+                    if (endpoint == LatestReleaseApi)
+                        error = web == null ? L.T("无法解析 GitHub 的返回内容。") : DescribeWebError(web);
+                    web?.Response?.Close();
+                    Log.Warn("检查更新：" + new Uri(endpoint).Host + " " + ex.Message);
                 }
             }
-            catch (WebException ex)
-            {
-                error = DescribeWebError(ex);
-                Log.Warn("检查更新：请求失败 " + ex.Status + " " + ex.Message);
-                return null;
-            }
+            return null;
+        }
 
-            if (body == null)
+        private static UpdateInfo FetchFrom(string endpoint)
+        {
+            var req = (HttpWebRequest)WebRequest.Create(endpoint);
+            req.UserAgent = AppInfo.ProductName + "/" + AppInfo.Version;
+            req.Accept = "application/json";
+            req.Timeout = req.ReadWriteTimeout = endpoint == MirrorApi ? 5000 : 10000;
+            req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            req.AllowAutoRedirect = false;
+            using (var resp = (HttpWebResponse)req.GetResponse())
+            using (var stream = resp.GetResponseStream())
             {
-                error = L.T("无法解析 GitHub 的返回内容。");
-                Log.Warn("检查更新：应答超过 " + MaxResponseBytes + " 字节，已放弃");
-                return null;
+                if (resp.StatusCode != HttpStatusCode.OK) throw new IOException("Unexpected release response");
+                return ParseRelease(ReadBounded(stream, MaxResponseBytes), AppInfo.Version);
             }
-
-            var info = ParseRelease(body, AppInfo.Version);
-            if (info == null)
-            {
-                error = L.T("无法解析 GitHub 的返回内容。");
-                return null;
-            }
-
-            Log.Info("检查更新：最新发布 " + info.LatestVersion + "，当前 " + AppInfo.Version +
-                     (info.IsNewer ? "（有新版本）" : ""));
-            return info;
         }
 
         private static string DescribeWebError(WebException ex)
@@ -153,6 +138,9 @@ namespace ParaDesk.Core
         {
             [DataMember(Name = "tag_name")] public string TagName { get; set; }
             [DataMember(Name = "html_url")] public string HtmlUrl { get; set; }
+            [DataMember(Name = "draft")] public bool Draft { get; set; }
+            [DataMember(Name = "prerelease")] public bool Prerelease { get; set; }
+            [DataMember(Name = "assets")] public ReleaseAsset[] Assets { get; set; }
         }
 
         internal static UpdateInfo ParseRelease(byte[] json, string currentVersion)
@@ -171,7 +159,7 @@ namespace ParaDesk.Core
                 Log.Warn("检查更新：解析应答失败 " + ex.Message);
                 return null;
             }
-            if (dto == null || string.IsNullOrEmpty(dto.TagName)) return null;
+            if (dto == null || dto.Draft || dto.Prerelease || string.IsNullOrEmpty(dto.TagName)) return null;
 
             string latest = StripPrefix(dto.TagName.Trim());
             if (latest.Length == 0) return null;
@@ -179,6 +167,8 @@ namespace ParaDesk.Core
             return new UpdateInfo
             {
                 LatestVersion = latest,
+                Tag = dto.TagName,
+                Assets = dto.Assets,
                 Url = SafeUrl(dto.HtmlUrl),
                 IsNewer = CompareVersions(latest, currentVersion) > 0,
             };

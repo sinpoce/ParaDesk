@@ -19,3 +19,8 @@ packages/
 #  this is only a guard in case someone drops a copy into the tree)
 settings.json
 *.log
+
+# Cloudflare deployment state
+.wrangler/
+.dev.vars
+.env

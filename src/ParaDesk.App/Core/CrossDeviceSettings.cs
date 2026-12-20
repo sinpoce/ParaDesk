@@ -21,7 +21,7 @@ namespace ParaDesk.Core
     {
         private const string ValueName = "ParaDeskChildAgent";
 
-        private const string AgentArgs = "--childagent";
+        internal const string AgentArgs = "--childagent";
 
         /// <summary>「跨设备恢复」的用户级开关。</summary>
         private const string ResumeKey =
@@ -40,6 +40,25 @@ namespace ParaDesk.Core
         {
             if (IsEnabled()) return true;
             return Apply(true) && IsEnabled();
+        }
+
+        /// <summary>
+        /// 每次启动分身桌面前调用。错误框拦截对所有人都有用，不能只靠首次配置来注册：
+        /// 系统早已配置好的机器（重装、升级）不会再走那一步，守护就一直缺着，错误框照弹。
+        ///
+        /// required 表示当前方案离不开守护（启动命令、保持唤醒）。不是必需时，
+        /// 用户在系统启动项里主动禁用过的就不再强行打开。
+        /// </summary>
+        public static bool EnsureAgentForDesktop(bool required)
+        {
+            if (!ShouldRegisterAgent(required, RunKeyStore.Exists(ValueName), RunKeyStore.IsApproved(ValueName)))
+                return true;
+            return EnsureAgentRegistered();
+        }
+
+        internal static bool ShouldRegisterAgent(bool required, bool exists, bool approved)
+        {
+            return !exists || (required && !approved);
         }
 
         public static bool IsEnabled()

@@ -17,6 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test the Cloudflare update mirror
+        run: node --test cloudflare/mirror.test.mjs
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
@@ -39,18 +42,6 @@ jobs:
           $log = Join-Path $env:LOCALAPPDATA 'ParaDesk\paradesk.log'
           if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 100 -Encoding utf8 }
           else { Write-Host "no log at $log" }
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ParaDesk-net48-Release
-          path: src/ParaDesk.App/bin/Release/net48
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ParaDesk-net48-Release-arm64
-          path: src/ParaDesk.App/bin/ARM64/Release/net48
-          if-no-files-found: error
 
   arm64:
     runs-on: windows-11-arm

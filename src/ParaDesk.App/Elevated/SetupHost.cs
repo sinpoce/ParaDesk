@@ -58,6 +58,7 @@ namespace ParaDesk.Elevated
             public bool HasFps;
             public string FpsText;
             public bool Sandbox;
+            public bool SandboxRepair;
             public bool Undo;
             public List<string> Unknown = new List<string>();
         }
@@ -85,6 +86,7 @@ namespace ParaDesk.Elevated
                     if (i + 1 < args.Length) a.FpsText = args[++i];
                 }
                 else if (string.Equals(s, "--sandbox", StringComparison.OrdinalIgnoreCase)) a.Sandbox = true;
+                else if (string.Equals(s, "--sandbox-repair", StringComparison.OrdinalIgnoreCase)) a.SandboxRepair = true;
                 else if (string.Equals(s, "--undo", StringComparison.OrdinalIgnoreCase)) a.Undo = true;
                 else a.Unknown.Add(s);
             }
@@ -123,8 +125,8 @@ namespace ParaDesk.Elevated
                     AppInfo.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return (int)SetupResult.Failed;
             }
-            if ((a.HasFps ? 1 : 0) + (a.Sandbox ? 1 : 0) + (a.Undo ? 1 : 0) > 1)
-                Log.Warn("提权进程同时收到多个动作开关，只执行优先级最高的一个（--fps > --sandbox > --undo）");
+            if ((a.HasFps ? 1 : 0) + (a.Sandbox ? 1 : 0) + (a.SandboxRepair ? 1 : 0) + (a.Undo ? 1 : 0) > 1)
+                Log.Warn("提权进程同时收到多个动作开关，只执行优先级最高的一个（--fps > --sandbox > --sandbox-repair > --undo）");
 
             // 单独的性能设置分支：--setup <logdir> --fps <n>
             if (a.HasFps)
@@ -140,11 +142,22 @@ namespace ParaDesk.Elevated
             }
 
             // 启用 Windows 沙盒可选功能：--setup <logdir> --sandbox
-            if (a.Sandbox) return EnableSandboxFeature();
+            if (a.Sandbox) return RunSandboxWork(SandboxWork.Enable, EnableSandboxFeature);
+
+            // 修复系统组件并移除沙盒功能：--setup <logdir> --sandbox-repair
+            if (a.SandboxRepair) return RunSandboxWork(SandboxWork.Repair, RepairSandbox);
 
             if (a.Undo) return RunUndo();
 
             return RunFullSetup();
+        }
+
+        private static int RunSandboxWork(string kind, Func<int> work)
+        {
+            return SandboxWork.Run(kind, work, delegate(int code)
+            {
+                return code == (int)SetupResult.Success || code == (int)SetupResult.RebootRequired;
+            }, (int)SetupResult.Cancelled);
         }
 
         private static int RunFullSetup()
@@ -1423,6 +1436,12 @@ namespace ParaDesk.Elevated
 
         private static ProcResult RunProcess(string exe, string args, int timeoutMs, Encoding encoding)
         {
+            return RunProcess(exe, args, timeoutMs, encoding, null);
+        }
+
+        /// <summary>onLine 逐行收到标准输出，用来解析进度；在线程池线程上调用。</summary>
+        private static ProcResult RunProcess(string exe, string args, int timeoutMs, Encoding encoding, Action<string> onLine)
+        {
             var psi = new ProcessStartInfo
             {
                 FileName = exe,
@@ -1448,6 +1467,7 @@ namespace ParaDesk.Elevated
                 {
                     if (e.Data == null) return;
                     lock (outSb) outSb.AppendLine(e.Data);
+                    if (onLine != null) onLine(e.Data);
                 };
                 p.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e)
                 {
@@ -1556,7 +1576,7 @@ namespace ParaDesk.Elevated
             {
                 ProcResult r = RunProcess(Path.Combine(Environment.SystemDirectory, "dism.exe"),
                     "/online /enable-feature /featurename:Containers-DisposableClientVM /all /norestart",
-                    600000, null);
+                    600000, null, SandboxProgress.Begin(1, 1));
 
                 if (r.TimedOut)
                 {
@@ -1579,6 +1599,57 @@ namespace ParaDesk.Elevated
                 Log.Error("[沙盒] 启用异常", ex);
                 return (int)SetupResult.Failed;
             }
+        }
+
+        private const int RepairTimeoutMs = 60 * 60 * 1000;
+
+        /// <summary>
+        /// 修复沙盒的提权部分：修好组件存储后移除沙盒功能，重启后再由
+        /// <see cref="EnableSandboxFeature"/> 装回。
+        ///
+        /// 组件存储没修好就不移除：那样很可能装不回去，用户会比修复前更糟。
+        /// </summary>
+        private static int RepairSandbox()
+        {
+            try
+            {
+                if (!RunRepairTool("dism.exe", "/english /online /cleanup-image /restorehealth", true, 1))
+                    return (int)SetupResult.Failed;
+
+                // sfc 用修好的组件存储替换损坏的系统文件；修不全不影响重装沙盒，只记日志
+                RunRepairTool("sfc.exe", "/scannow", false, 2);
+
+                return RunRepairTool("dism.exe",
+                    "/english /online /disable-feature /featurename:Containers-DisposableClientVM /norestart", true, 3)
+                    ? (int)SetupResult.RebootRequired
+                    : (int)SetupResult.Failed;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[沙盒修复] 异常", ex);
+                return (int)SetupResult.Failed;
+            }
+        }
+
+        private const int RepairToolCount = 3;
+
+        private static bool RunRepairTool(string exe, string args, bool logOutput, int step)
+        {
+            Log.Info("[沙盒修复] 开始 " + exe + " " + args);
+            // sfc 重定向后输出 UTF-16，dism 是控制台代码页；logOutput 为 false 的只取进度，按单字节读两种都认得出
+            ProcResult r = RunProcess(Path.Combine(Environment.SystemDirectory, exe), args, RepairTimeoutMs,
+                logOutput ? null : Encoding.GetEncoding(28591), SandboxProgress.Begin(step, RepairToolCount));
+            if (r.TimedOut)
+            {
+                Log.Error("[沙盒修复] 超时: " + exe, null);
+                return false;
+            }
+
+            bool ok = r.ExitCode == 0 || r.ExitCode == 3010;
+            string line = "[沙盒修复] " + exe + " 退出码 " + r.ExitCode;
+            if (ok) Log.Info(line);
+            else Log.Warn(line + (logOutput ? ": " + LastLine(r.Out) : ""));
+            return ok;
         }
 
         private static void Show(StringBuilder sb, string title, MessageBoxIcon icon)

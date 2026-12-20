@@ -11,13 +11,16 @@
 #endif
 
 #ifndef AppVersion
-  #define AppVersion "1.2.1"
+  #define AppVersion "2.0.0"
 #endif
 #ifndef SourceDir
-  #define SourceDir "..\dist\ParaDesk-" + AppVersion
+  #define SourceDir "..\dist\staging\ParaDesk-" + AppVersion
+#endif
+#ifndef SourceDirArm64
+  #define SourceDirArm64 SourceDir + "-arm64"
 #endif
 #ifndef OutputDir
-  #define OutputDir "..\dist"
+  #define OutputDir "..\dist\release"
 #endif
 
 #define AppName "ParaDesk"
@@ -37,6 +40,9 @@ AppUpdatesURL={#AppUrl}/releases
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
+LanguageDetectionMethod=uilanguage
+ShowLanguageDialog=no
+UsePreviousLanguage=no
 LicenseFile=..\LICENSE
 OutputDir={#OutputDir}
 OutputBaseFilename=ParaDesk-{#AppVersion}-Setup
@@ -45,6 +51,8 @@ UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+WizardImageFile=images\wizard-100.bmp,images\wizard-200.bmp
+WizardSmallImageFile=images\small-100.bmp,images\small-200.bmp
 ; 普通用户装到自己的 AppData，管理员装到 Program Files——由用户在向导里选
 PrivilegesRequiredOverridesAllowed=dialog
 PrivilegesRequired=lowest
@@ -55,32 +63,55 @@ AppMutex=Global\ParaDeskSingleInstance,Local\ParaDeskSingleInstance
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-#ifdef WithChinese
 Name: "chinese"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
-#endif
+Name: "traditional"; MessagesFile: "compiler:Languages\ChineseTraditional.isl"
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 
 [CustomMessages]
 english.CreateDesktopIcon=Create a &desktop shortcut
 english.LaunchApp=Launch {#AppName}
 english.RequiresPro=ParaDesk needs Windows 10 1903 or later, Pro edition or higher.%n%nHome edition does not include the child-session feature and cannot run the parallel desktop.%n%nContinue anyway?
 english.AppStillRunning=ParaDesk is still running from the installation folder, possibly inside the parallel desktop: its helper keeps running there after you exit ParaDesk from the tray, and keeps ParaDesk.exe in use.%n%nSign out of the parallel desktop first: sign out inside it, or open ParaDesk and choose "Close desktop" (this ends every program running in the parallel desktop). Then exit ParaDesk from the tray menu and click Retry.
-#ifdef WithChinese
 chinese.CreateDesktopIcon=创建桌面快捷方式(&D)
 chinese.LaunchApp=运行 {#AppName}
 chinese.RequiresPro=ParaDesk 需要 Windows 10 1903 或更高版本的专业版及以上。%n%n家庭版不含子会话功能，无法运行分身桌面。%n%n仍要继续安装吗？
 chinese.AppStillRunning=ParaDesk 仍在运行（可能在分身桌面里：从托盘退出 ParaDesk 后，分身桌面里的守护仍在运行，占用着 ParaDesk.exe）。%n%n请先注销分身桌面：在分身桌面里注销，或打开 ParaDesk 点「关闭桌面」（会结束分身桌面里正在运行的所有程序）。然后从托盘菜单退出 ParaDesk，再点「重试」。
-#endif
+traditional.CreateDesktopIcon=建立桌面捷徑(&D)
+traditional.LaunchApp=執行 {#AppName}
+traditional.RequiresPro=ParaDesk 需要 Windows 10 1903 或更新版本，且須為專業版或更高版本。%n%n家用版不支援子工作階段，無法執行分身桌面。%n%n仍要繼續安裝嗎？
+traditional.AppStillRunning=安裝資料夾中的 ParaDesk 仍在執行。即使已從系統匣結束程式，分身桌面的背景程式仍可能正在使用 ParaDesk.exe。%n%n請先在分身桌面登出，或在 ParaDesk 選擇「關閉桌面」（會結束分身桌面中的所有程式）。接著從系統匣結束 ParaDesk，再按「重試」。
+japanese.CreateDesktopIcon=デスクトップにショートカットを作成する(&D)
+japanese.LaunchApp={#AppName} を起動する
+japanese.RequiresPro=ParaDesk には Windows 10 バージョン 1903 以降の Pro 以上が必要です。%n%nHome では子セッションがサポートされていないため、サブデスクトップは使用できません。%n%nインストールを続けますか？
+japanese.AppStillRunning=インストール先の ParaDesk が実行中です。トレイから終了した後も、サブデスクトップの常駐プログラムが ParaDesk.exe を使用している可能性があります。%n%nサブデスクトップでサインアウトするか、ParaDesk で「デスクトップを閉じる」を選択してください（サブデスクトップの全プログラムが終了します）。その後、トレイから ParaDesk を終了して「再試行」をクリックしてください。
+korean.CreateDesktopIcon=바탕 화면에 바로 가기 만들기(&D)
+korean.LaunchApp={#AppName} 실행
+korean.RequiresPro=ParaDesk를 사용하려면 Windows 10 버전 1903 이상의 Pro 이상 에디션이 필요합니다.%n%nHome 에디션은 하위 세션을 지원하지 않아 보조 데스크톱을 실행할 수 없습니다.%n%n설치를 계속하시겠습니까?
+korean.AppStillRunning=설치 폴더의 ParaDesk가 실행 중입니다. 트레이에서 종료한 후에도 보조 데스크톱의 백그라운드 프로그램이 ParaDesk.exe를 사용 중일 수 있습니다.%n%n보조 데스크톱에서 로그아웃하거나 ParaDesk에서 ‘데스크톱 닫기’를 선택하세요(보조 데스크톱의 모든 프로그램이 종료됩니다). 그런 다음 트레이에서 ParaDesk를 종료하고 ‘다시 시도’를 클릭하세요.
+
+spanish.CreateDesktopIcon=Crear un acceso directo en el &escritorio
+spanish.LaunchApp=Iniciar {#AppName}
+spanish.RequiresPro=ParaDesk requiere Windows 10 versión 1903 o posterior, edición Pro o superior.%n%nLa edición Home no admite sesiones secundarias y no permite usar el escritorio paralelo.%n%n¿Desea continuar con la instalación?
+spanish.AppStillRunning=ParaDesk sigue en ejecución. Incluso al salir desde la bandeja del sistema, el asistente del escritorio paralelo puede seguir usando ParaDesk.exe.%n%nCierre sesión en el escritorio paralelo o seleccione «Cerrar escritorio» en ParaDesk (se cerrarán todos los programas de ese escritorio). Después salga de ParaDesk desde la bandeja del sistema y pulse Reintentar.
+french.CreateDesktopIcon=Créer un raccourci sur le &Bureau
+french.LaunchApp=Lancer {#AppName}
+french.RequiresPro=ParaDesk nécessite Windows 10 version 1903 ou ultérieure, édition Professionnel ou supérieure.%n%nL’édition Famille ne prend pas en charge les sessions enfants nécessaires au bureau parallèle.%n%nVoulez-vous poursuivre l’installation ?
+french.AppStillRunning=ParaDesk est encore en cours d’exécution. Même après avoir quitté l’application depuis la zone de notification, l’assistant du bureau parallèle peut encore utiliser ParaDesk.exe.%n%nDéconnectez-vous du bureau parallèle ou sélectionnez « Fermer le bureau » dans ParaDesk (tous les programmes de ce bureau seront fermés). Quittez ensuite ParaDesk depuis la zone de notification et cliquez sur Réessayer.
+german.CreateDesktopIcon=&Desktopverknüpfung erstellen
+german.LaunchApp={#AppName} starten
+german.RequiresPro=ParaDesk erfordert Windows 10 ab Version 1903 in der Pro-Edition oder höher.%n%nDie Home-Edition unterstützt die für den parallelen Desktop erforderlichen untergeordneten Sitzungen nicht.%n%nInstallation trotzdem fortsetzen?
+german.AppStillRunning=ParaDesk wird noch ausgeführt. Auch nach dem Beenden über den Infobereich kann der Hintergrundprozess auf dem parallelen Desktop noch auf ParaDesk.exe zugreifen.%n%nMelden Sie sich vom parallelen Desktop ab oder wählen Sie in ParaDesk „Desktop schließen“ (alle dort laufenden Programme werden beendet). Beenden Sie ParaDesk anschließend über den Infobereich und klicken Sie auf „Wiederholen“.
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-#ifdef SourceDirArm64
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "LICENSE.txt"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: not UseArm64Build
-Source: "{#SourceDirArm64}\*"; DestDir: "{app}"; Excludes: "LICENSE.txt"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: UseArm64Build
-#else
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "LICENSE.txt"; Flags: ignoreversion recursesubdirs createallsubdirs
-#endif
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "LICENSE.txt,ParaDesk.portable"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: not UseArm64Build
+Source: "{#SourceDirArm64}\*"; DestDir: "{app}"; Excludes: "LICENSE.txt,ParaDesk.portable"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: UseArm64Build
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
@@ -127,7 +158,7 @@ function InitializeSetup(): Boolean;
 begin
   Result := True;
   if IsHomeEdition() then
-    Result := MsgBox(ExpandConstant('{cm:RequiresPro}'), mbConfirmation, MB_YESNO) = IDYES;
+    Result := SuppressibleMsgBox(ExpandConstant('{cm:RequiresPro}'), mbConfirmation, MB_YESNO, IDYES) = IDYES;
 end;
 
 { 有没有进程在用安装目录里的 ParaDesk.exe，不分会话。

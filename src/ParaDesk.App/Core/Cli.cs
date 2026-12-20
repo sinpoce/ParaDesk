@@ -30,6 +30,56 @@ namespace ParaDesk.Core
             return IndexOf(ClientVerbs, Lower(verb)) >= 0;
         }
 
+        internal static bool IsPublicVerb(string verb)
+        {
+            return IsClientVerb(verb) || IsHelpVerb(verb) || verb == "--version" || verb == "--probe"
+                || verb == "--profiles" || verb == "--mcp" || verb == "--mcp-config";
+        }
+
+        internal static int RunIntegration(string verb, string[] args)
+        {
+            if (args.Length == 2 && IsHelpVerb(args[1])) return Help();
+            bool profiles = verb == "--profiles";
+            string option = profiles ? "--json" : verb == "--mcp" ? "--read-only" : null;
+            if (args.Length > 2 || (args.Length == 2 && Lower(args[1]) != option))
+            {
+                if (verb == "--mcp") return ExitCodes.Usage;
+                return UnknownArgument(args[args.Length - 1]);
+            }
+            if (verb == "--mcp") return McpServer.Run(args.Length == 2);
+            CliOutput.Begin();
+            try
+            {
+                if (!profiles)
+                {
+                    CliOutput.WriteLine(McpServer.Configuration());
+                    return ExitCodes.Ok;
+                }
+                var result = Profiles();
+                Print(result, args.Length == 2);
+                return result.ExitCode;
+            }
+            finally { CliOutput.End(); }
+        }
+
+        internal static ControlResponse Profiles()
+        {
+            AppSettings settings;
+            string error;
+            if (!SettingsStore.TryReadQuietly(out settings, out error))
+                return ControlResponse.Fail(ExitCodes.Failed, error);
+            var names = new List<string>();
+            var display = new List<string>();
+            foreach (var p in settings.Profiles)
+            {
+                if (p == null) continue;
+                names.Add(p.Name);
+                display.Add((p.Name == settings.ActiveProfile ? "* " : "  ") + p.Name);
+            }
+            var data = new { activeProfile = settings.ActiveProfile, profiles = names };
+            return ControlResponse.Success(string.Join(Environment.NewLine, display), McpServer.Serialize(data));
+        }
+
         public static bool IsHelpVerb(string verb)
         {
             switch (Lower(verb))
@@ -67,6 +117,7 @@ namespace ParaDesk.Core
                 string lower = a.ToLowerInvariant();
                 if (lower == "--minimized") continue;
                 if (lower == "--autostart") continue;
+                if (lower == "--after-update") continue;
                 if (lower == "--restart") { i++; continue; }
                 if (lower.StartsWith("--", StringComparison.Ordinal)) return a;
             }
@@ -159,13 +210,7 @@ namespace ParaDesk.Core
                 if (req == null) return UsageError(v, error, jsonRequested);
 
                 bool json = req.Has("json");
-                bool connected;
-                ControlResponse resp = SingleInstance.SendCommand(req, ConnectTimeoutMs, ReplyTimeoutMs, out connected);
-                if (!connected) return NotRunning(req.Command, json);
-                if (resp == null) resp = ControlResponse.Fail(ExitCodes.Failed, L.T("与 ParaDesk 通信失败。"));
-
-                if (req.Command == "quit" && resp.Ok && !SingleInstance.WaitForInstanceExit(QuitWaitTimeoutMs))
-                    resp = ControlResponse.Fail(ExitCodes.Failed, L.T("已发出退出请求，但 ParaDesk 在 60 秒内没有退出。"));
+                ControlResponse resp = Execute(req);
 
                 Print(resp, json);
                 int code = resp.ExitCode;
@@ -199,24 +244,28 @@ namespace ParaDesk.Core
             }
         }
 
-        private static int NotRunning(string command, bool json)
+        internal static ControlResponse Execute(ControlRequest req)
         {
-            string msg = string.Format(L.T("{0} 没有在运行。"), AppInfo.ProductName);
-
-            if (command == "status" && json)
+            bool connected;
+            var resp = SingleInstance.SendCommand(req, ConnectTimeoutMs, ReplyTimeoutMs, out connected);
+            if (connected)
+            {
+                if (resp == null) return ControlResponse.Fail(ExitCodes.Failed, L.T("与 ParaDesk 通信失败。"));
+                if (req.Command == "quit" && resp.Ok && !SingleInstance.WaitForInstanceExit(QuitWaitTimeoutMs))
+                    return ControlResponse.Fail(ExitCodes.Failed, L.T("已发出退出请求，但 ParaDesk 在 60 秒内没有退出。"));
+                return resp;
+            }
+            resp = ControlResponse.Fail(ExitCodes.NotRunning, string.Format(L.T("{0} 没有在运行。"), AppInfo.ProductName));
+            if (req.Command == "status" && req.Has("json"))
             {
                 DesktopStateSnapshot s = StateFile.TryRead() ?? NewEmptySnapshot();
                 StateFile.ApplyStopped(s);
                 s.Version = StateFile.CurrentVersion;
                 s.AppVersion = AppInfo.Version;
                 FillLiveChildSession(s);
-                CliOutput.WriteLine(ControlProtocol.ToJson(s));
-                return ExitCodes.NotRunning;
+                resp.Json = ControlProtocol.ToJson(s);
             }
-
-            if (json) CliOutput.WriteLine(ControlProtocol.ToJson(ControlResponse.Fail(ExitCodes.NotRunning, msg)));
-            else CliOutput.WriteLine(msg);
-            return ExitCodes.NotRunning;
+            return resp;
         }
 
         private static DesktopStateSnapshot NewEmptySnapshot()
@@ -246,7 +295,7 @@ namespace ParaDesk.Core
             catch (Exception ex) { Log.Debug("查询子会话状态失败: " + ex.Message); }
         }
 
-        private static ControlRequest BuildRequest(string verb, List<string> rest, out string error)
+        internal static ControlRequest BuildRequest(string verb, List<string> rest, out string error)
         {
             error = null;
             string cmd = verb.StartsWith("--", StringComparison.Ordinal) ? verb.Substring(2) : verb;
@@ -450,6 +499,7 @@ namespace ParaDesk.Core
             sb.AppendLine(AppInfo.DisplayTitle + " " + AppInfo.Version);
             sb.AppendLine();
             sb.AppendLine(string.Format(L.T("用法：{0} [命令] [参数]"), ExeName()));
+            sb.AppendLine("  CLI: paradesk-cli.exe status --json  /  ParaDesk.exe --cli status --json");
             sb.AppendLine();
 
             sb.AppendLine(L.T("控制正在运行的 ParaDesk（转发给主实例，在分身桌面里也能用）："));
@@ -473,6 +523,9 @@ namespace ParaDesk.Core
             sb.AppendLine();
 
             sb.AppendLine(L.T("本地执行（不需要主实例）："));
+            Item(sb, "--profiles [--json]", L.T("列出桌面方案，星号表示当前方案。"));
+            Item(sb, "--mcp [--read-only]", L.T("通过标准输入输出运行 MCP 服务。"));
+            Item(sb, "--mcp-config", L.T("输出 MCP 客户端配置。"));
             Item(sb, "--probe [--json]", L.T("只读环境自检。就绪返回 0，未就绪返回 2。"));
             Item(sb, L.T("--diagbundle [<路径>]"), L.T("生成诊断包（zip），报告问题时附上。"));
             Item(sb, "--logictest", L.T("纯逻辑自检，几秒跑完。"));
@@ -481,13 +534,11 @@ namespace ParaDesk.Core
             Item(sb, L.T("--rectest [秒数] [--monitor N]"),
                 L.T("录屏自检：真实录制一块显示器一段时间（默认主显示器、10 秒，可设 3~120 秒）。--monitor N 指定第 N 块显示器（从 1 起，与界面上的「显示器 N」一致）。"));
             Item(sb, "--contenttest", L.T("录制内容自检：录一个已知画面并逐帧核对颜色。"));
-            Item(sb, "--spike", L.T("动态分辨率技术验证（开发用，会真实连接一次子会话）。"));
-            Item(sb, "--dumpres", L.T("导出 WPF 资源键（开发用）。"));
             Item(sb, "--help, -h, -?", L.T("显示本帮助。"));
             Item(sb, "--version", L.T("显示版本号。"));
             sb.AppendLine();
 
-            sb.AppendLine(L.T("界面启动参数："));
+            sb.AppendLine("ParaDesk.exe " + L.T("界面启动参数："));
             Item(sb, L.T("（不带参数）"), L.T("打开主窗口；已经在运行则把它唤到前台。"));
             Item(sb, "--minimized", L.T("启动后只留在系统托盘（开机自启用）。"));
             Item(sb, "--autostart", L.T("由开机自启项传入：在分身桌面里、或已经在运行时静默退出。"));
@@ -503,7 +554,8 @@ namespace ParaDesk.Core
             sb.AppendLine();
 
             sb.AppendLine(L.T("参数名不区分大小写。"));
-            sb.AppendLine(L.T("这是窗口程序：cmd 里直接运行不会等它结束，要拿退出码请用 start /wait；PowerShell 里把输出重定向或接管道即可。"));
+            if (System.Reflection.Assembly.GetEntryAssembly() == typeof(Cli).Assembly)
+                sb.AppendLine(L.T("这是窗口程序：cmd 里直接运行不会等它结束，要拿退出码请用 start /wait；PowerShell 里把输出重定向或接管道即可。"));
             return sb.ToString();
         }
 
@@ -517,7 +569,7 @@ namespace ParaDesk.Core
         {
             try
             {
-                string n = Path.GetFileName(AppInfo.ExecutablePath);
+                string n = Path.GetFileName(System.Reflection.Assembly.GetEntryAssembly().Location);
                 if (!string.IsNullOrEmpty(n)) return n;
             }
             catch (Exception ex) { Log.Debug("取程序文件名失败: " + ex.Message); }

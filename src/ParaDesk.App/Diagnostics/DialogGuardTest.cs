@@ -28,6 +28,10 @@ namespace ParaDesk.Diagnostics
 
         private const int ThreadJoinMs = 2000;
 
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
 
@@ -83,12 +87,13 @@ namespace ParaDesk.Diagnostics
             t.SetApartmentState(ApartmentState.STA);
             t.Start();
 
-            // 等消息框真正建好
+            // 等消息框真正显示出来：只建好还没显示时，守护会跳过它，而这里只扫一次
             IntPtr hwnd = IntPtr.Zero;
             for (int i = 0; i < WindowWaitAttempts && hwnd == IntPtr.Zero; i++)
             {
                 Thread.Sleep(PollIntervalMs);
                 hwnd = FindWindowW("#32770", caption);
+                if (hwnd != IntPtr.Zero && !IsWindowVisible(hwnd)) hwnd = IntPtr.Zero;
             }
             if (hwnd == IntPtr.Zero)
             {

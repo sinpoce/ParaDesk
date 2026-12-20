@@ -23,11 +23,13 @@ namespace ParaDesk.Diagnostics
 
             Group("ControlRequest 参数解析", TestControlRequest);
             Group("ControlProtocol 编解码", TestControlProtocol);
+            Group("MCP 与 CLI", TestMcp);
             Group("SettingsStore 解析与迁移", TestSettings);
             Group("RecordingOptions.Normalize", TestRecordingOptions);
             Group("PerformanceSettings 帧率换算", TestPerformance);
             Group("UpdateChecker 版本比较", TestVersions);
             Group("UpdateChecker 应答解析", TestReleaseParse);
+            Group("手动更新", TestManualUpdates);
             Group("MonitorNaming 名称查找", TestMonitorNaming);
             Group("DisplayMode.AspectLabel", TestAspect);
             Group("RdpDisconnectReason.Describe", TestDisconnectReason);
@@ -41,12 +43,70 @@ namespace ParaDesk.Diagnostics
             Group("RunKeyStore 启动项解析", TestRunKey);
             Group("启动命令拼接与工作目录", TestStartupCommand);
             Group("诊断包脱敏", TestRedaction);
+            Group("沙盒启动失败识别", TestSandboxFailure);
+            Group("沙盒修复步骤", TestSandboxRepair);
 
             Say("");
             Say("通过 " + _pass + " 项，失败 " + _fail + " 项");
             foreach (string f in _failures) Say("  失败: " + f);
             Say(_fail == 0 ? "结果 = 通过" : "结果 = 有问题");
             return _fail == 0 ? ExitCodes.Ok : ExitCodes.Failed;
+        }
+
+        private static void TestMcp()
+        {
+            // Never send a command to the real desktop from this test.
+            var sent = new List<ControlRequest>();
+            Func<ControlRequest, ControlResponse> send = request =>
+            {
+                sent.Add(request);
+                return ControlResponse.Success("OK", null);
+            };
+            foreach (bool readOnly in new[] { true, false })
+            {
+                var server = new McpServer(readOnly, send);
+                Func<object, string> rpc = message =>
+                {
+                    using (var writer = new StringWriter())
+                    {
+                        server.Process(McpServer.Serialize(message), writer);
+                        return writer.ToString();
+                    }
+                };
+                Func<string, object, string> call = (name, arguments) => rpc(new {
+                    jsonrpc = "2.0", id = "req", method = "tools/call",
+                    @params = new { name = "paradesk_" + name, arguments }
+                });
+                var init = rpc(new { jsonrpc = "2.0", id = 0, method = "initialize",
+                    @params = new { protocolVersion = "2025-06-18" } });
+                Check("协议协商", init.Contains("2025-06-18"), init);
+                Check("通知无应答", rpc(new { jsonrpc = "2.0", method = "notifications/initialized" }) == "", null);
+                var list = rpc(new { jsonrpc = "2.0", id = 1, method = "tools/list" });
+                Check("工具权限", list.Contains("paradesk_status") && list.Contains("paradesk_start") != readOnly, null);
+                sent.Clear();
+                call("close", new { confirm = false });
+                call("quit", new { });
+                call("start", new { wait = "false" });
+                call("screenshot", new { path = "test.png" });
+                call("record", new { action = "stop", target = "monitor" });
+                call("setup", new { });
+                Check("拒绝无效参数与未确认的命令", sent.Count == 0, null);
+                var reply = call("start", new { profile = "日本語 테스트 1", wait = true });
+                if (readOnly)
+                    Check("只读模式拒绝调用写入工具", sent.Count == 0 && reply.Contains("-32602"), reply);
+                else
+                {
+                    Check("保留方案名及等待标志", sent.Count == 1 && sent[0].Command == "start"
+                        && sent[0].Get("profile") == "日本語 테스트 1" && sent[0].Has("wait"), reply);
+                    call("record", new { action = "start", target = "desktop" });
+                    call("view_only", new { action = "on" });
+                    call("notify", new { body = "--sound", level = "info" });
+                    call("close", new { confirm = true });
+                    Check("工具映射为 CLI 参数", sent.Count == 5 && sent[1].Get("target") == "desktop"
+                        && sent[1].Positional(0) == "start" && sent[2].Command == "view-only"
+                        && sent[3].Get("body") == "--sound" && !sent[3].Has("sound") && sent[4].Command == "close", null);
+                }
+            }
         }
 
         private static void Say(string msg)
@@ -263,13 +323,15 @@ namespace ParaDesk.Diagnostics
                   null);
             Check("\"{}\" 解析后 AutoReattach 默认为 true", empty != null && empty.AutoReattach, null);
             Check("\"{}\" 解析后 GetActiveProfile 可用", empty != null && empty.GetActiveProfile() != null, null);
-            Check("\"{}\" 解析后 CheckUpdates / AutoStartDesktop 默认为 false",
-                  empty != null && !empty.CheckUpdates && !empty.AutoStartDesktop, null);
+            Check("\"{}\" 解析后 自动启动桌面默认关闭",
+                  empty != null && !empty.AutoStartDesktop, null);
             var off = Parse("{\"autoReattach\":false}", false);
             Check("用户关掉的 AutoReattach 读回后仍为 false", off != null && !off.AutoReattach, null);
             var fresh = AppSettings.CreateDefault();
-            Check("CreateDefault：CheckUpdates / AutoStartDesktop 为 false、AutoReattach 为 true",
-                  !fresh.CheckUpdates && !fresh.AutoStartDesktop && fresh.AutoReattach, null);
+            Check("新配置和缺少 runAtStartup 的旧配置均默认关闭开机自启",
+                  !fresh.RunAtStartup && empty != null && !empty.RunAtStartup, null);
+            Check("CreateDefault：自动启动桌面关闭、AutoReattach 为 true",
+                  !fresh.AutoStartDesktop && fresh.AutoReattach, null);
             Eq("DesktopAudioMode.Local == 0", 0, (int)DesktopAudioMode.Local);
             Eq("DesktopAudioMode.Remote == 1", 1, (int)DesktopAudioMode.Remote);
             Eq("DesktopAudioMode.Mute == 2", 2, (int)DesktopAudioMode.Mute);
@@ -451,6 +513,95 @@ namespace ParaDesk.Diagnostics
             Check("不是 JSON 返回 null", UpdateChecker.ParseRelease(Encoding.UTF8.GetBytes("<html>rate limited</html>"), "1.0.0") == null, null);
         }
 
+        private static void TestManualUpdates()
+        {
+            const string sha = "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+            const string metadata = "{\"tag_name\":\"v3.0.0\",\"prerelease\":false,\"assets\":["
+                + "{\"name\":\"ParaDesk-Setup.exe\",\"size\":3,\"state\":\"uploaded\",\"digest\":\"" + sha + "\"}]}";
+            Func<string, UpdateInfo> parse = s => UpdateChecker.ParseRelease(Encoding.UTF8.GetBytes(s), "2.0.0");
+            var release = parse(metadata);
+            var asset = AutoUpdater.Select(release);
+            var requests = new List<string>();
+            string sourceError;
+            var fallback = UpdateChecker.FetchWithFallback(endpoint =>
+            {
+                requests.Add(endpoint);
+                if (endpoint == UpdateChecker.MirrorApi) throw new System.Net.WebException("blocked");
+                return parse(metadata);
+            }, out sourceError);
+            Check("Cloudflare 不可用时改用 GitHub 检查更新", requests.Count == 2 &&
+                requests[0] == UpdateChecker.MirrorApi && requests[1] == UpdateChecker.LatestReleaseApi &&
+                sourceError == null && AutoUpdater.MatchesApproval(fallback, "v3.0.0", sha), null);
+            requests.Clear();
+            var primary = UpdateChecker.FetchWithFallback(endpoint =>
+            {
+                requests.Add(endpoint);
+                return parse(metadata);
+            }, out sourceError);
+            Check("Cloudflare 正常时不请求 GitHub", primary != null && requests.Count == 1 &&
+                requests[0] == UpdateChecker.MirrorApi, null);
+            var validFallback = UpdateChecker.FetchWithFallback(endpoint =>
+                endpoint == UpdateChecker.MirrorApi ? parse(metadata.Replace(sha, "")) : parse(metadata), out sourceError);
+            Check("镜像缺少摘要时使用 GitHub 正式版", AutoUpdater.MatchesApproval(validFallback, "v3.0.0", sha), null);
+            var rejectedMirror = UpdateChecker.FetchWithFallback(endpoint =>
+                endpoint == UpdateChecker.LatestReleaseApi ? null : parse(metadata.Replace(sha, "")), out sourceError);
+            Check("两个来源均不可用时中止更新", rejectedMirror == null && !string.IsNullOrEmpty(sourceError), null);
+            Check("镜像地址固定且不能作为 GitHub 重定向目标",
+                UpdateChecker.MirrorInstaller == "https://paradesk-updates.sinpoces.workers.dev/ParaDesk-Setup.exe" &&
+                !AutoUpdater.TrustedDownload(new Uri(UpdateChecker.MirrorInstaller)), null);
+            Check("匹配统一安装包", asset != null && asset.Name == "ParaDesk-Setup.exe", null);
+            string versioned = metadata.Replace("ParaDesk-Setup.exe", "ParaDesk-3.0.0-Setup.exe");
+            var named = AutoUpdater.Select(parse(versioned));
+            Check("匹配文件名带版本号的安装包", named != null && named.Name == AutoUpdater.ReleaseFile("3.0.0"), null);
+            Check("拒绝文件名版本与发布版本不一致的安装包",
+                AutoUpdater.Select(parse(versioned.Replace("ParaDesk-3.0.0-", "ParaDesk-2.9.0-"))) == null, null);
+            Check("拒绝未确认版本和替换后的包", AutoUpdater.MatchesApproval(release, "v3.0.0", sha) &&
+                !AutoUpdater.MatchesApproval(release, "v3.0.1", sha) &&
+                !AutoUpdater.MatchesApproval(release, "v3.0.0", sha + "0"), null);
+            Check("不选择 ZIP 或分架构安装包", AutoUpdater.Select(parse(metadata.Replace("-Setup.exe", ".zip"))) == null &&
+                AutoUpdater.Select(parse(metadata.Replace("-Setup.exe", "-arm64-Setup.exe"))) == null, null);
+            Check("拒绝预发布和草稿", parse(metadata.Replace("false", "true")) == null &&
+                parse(metadata.Replace("\"prerelease\":false", "\"draft\":true")) == null, null);
+            Check("拒绝降级", AutoUpdater.Select(parse(metadata.Replace("3.0.0", "1.0.0"))) == null, null);
+            Check("拒绝缺少摘要的更新", AutoUpdater.Select(parse(metadata.Replace(sha, ""))) == null, null);
+            Check("只信任指定 HTTPS 下载地址", AutoUpdater.TrustedDownload(new Uri("https://release-assets.githubusercontent.com/a")) &&
+                !AutoUpdater.TrustedDownload(new Uri("http://github.com/a")) &&
+                !AutoUpdater.TrustedDownload(new Uri("https://github.com.example.org/a")), null);
+            Check("重启后仅在版本匹配时提示成功",
+                AutoUpdater.RestartResult(new[] { "--after-update", "v" + AppInfo.Version, "--minimized" }) == true &&
+                AutoUpdater.RestartResult(new[] { "--after-update", "v0.0.0" }) == false &&
+                AutoUpdater.RestartResult(new[] { "--after-update", "failed" }) == false &&
+                AutoUpdater.RestartResult(new[] { "--after-update", "--minimized" }) == null &&
+                AutoUpdater.RestartResult(new string[0]) == null, null);
+            using (var payload = new MemoryStream(new byte[131072]))
+            using (var cancel = new System.Threading.CancellationTokenSource())
+            {
+                var ticks = new List<int>();
+                AutoUpdater.CopyExact(payload, Stream.Null, payload.Length, cancel.Token, ticks.Add);
+                Check("下载进度按写入字节计算", ticks.Count == 2 && ticks[0] == 50 && ticks[1] == 100, null);
+                payload.Position = 0;
+                ticks.Clear();
+                bool truncated = false;
+                try { AutoUpdater.CopyExact(payload, Stream.Null, payload.Length + 1, cancel.Token, ticks.Add); }
+                catch (EndOfStreamException) { truncated = true; }
+                Check("下载不完整时不可报告完成", truncated && !ticks.Contains(100), null);
+                payload.Position = 0;
+                bool stopped = false;
+                try { AutoUpdater.CopyExact(payload, Stream.Null, payload.Length, cancel.Token, p => cancel.Cancel()); }
+                catch (OperationCanceledException) { stopped = true; }
+                Check("取消下载后停止读取", stopped && payload.Position < payload.Length, null);
+            }
+            using (var data = new MemoryStream(Encoding.ASCII.GetBytes("abc")))
+            {
+                AutoUpdater.Verify(data, asset);
+                data.WriteByte(0);
+                bool rejected = false;
+                try { AutoUpdater.Verify(data, asset); }
+                catch (InvalidDataException) { rejected = true; }
+                Check("相同长度的篡改文件也会被拒绝", rejected, null);
+            }
+        }
+
         private static void TestMonitorNaming()
         {
             var s = AppSettings.CreateDefault();
@@ -603,6 +754,75 @@ namespace ParaDesk.Diagnostics
             Eq("恰好一种组合就绪", 1, ready);
         }
 
+        private static void TestSandboxRepair()
+        {
+            Eq("没有修复时走平常流程", SandboxStep.None, SandboxRepair.Next(null, true, true));
+            Eq("不认识的阶段按没有修复处理", SandboxStep.None, SandboxRepair.Next("x", true, true));
+            Eq("有待重启的更新：先重启", SandboxStep.RestartFirst, SandboxRepair.Next(SandboxRepair.StagePreRestart, false, true));
+            Eq("重启过就开始修复", SandboxStep.Repair, SandboxRepair.Next(SandboxRepair.StagePreRestart, true, true));
+            Eq("已移除但没重启", SandboxStep.RestartToRemove, SandboxRepair.Next(SandboxRepair.StageRemoved, false, true));
+            Eq("已移除并重启：重新启用", SandboxStep.Enable, SandboxRepair.Next(SandboxRepair.StageRemoved, true, false));
+            Eq("已启用但没重启", SandboxStep.RestartToFinish, SandboxRepair.Next(SandboxRepair.StageEnabled, false, false));
+            Eq("已启用并重启：确认结果", SandboxStep.Test, SandboxRepair.Next(SandboxRepair.StageEnabled, true, true));
+            Eq("重启后功能仍没装上：再启用", SandboxStep.Enable, SandboxRepair.Next(SandboxRepair.StageEnabled, true, false));
+            Eq("修复后仍失败", SandboxStep.Unresolved, SandboxRepair.Next(SandboxRepair.StageUnresolved, true, true));
+            Eq("首次启用后要求重启", SandboxStep.RestartToFinish, SandboxRepair.Next(SandboxRepair.StageInstalled, false, false));
+            Check("首次启用后失败：可以修复",
+                  !SandboxRepair.AlreadyRepaired(SandboxRepair.StageAfterEnable(null)), null);
+            Check("修复后再失败：不重复修复",
+                  SandboxRepair.AlreadyRepaired(SandboxRepair.StageAfterEnable(SandboxRepair.StageRemoved)), null);
+            Check("同一次开机不算重启", !SandboxRepair.Rebooted(1000, 1003), null);
+            Check("开机时刻变晚算重启", SandboxRepair.Rebooted(1000, 5000), null);
+            Check("组件缺失可修复", Providers.SandboxProvider.CanRepair("0x80070490"), null);
+            Check("虚拟化没开不走修复", !Providers.SandboxProvider.CanRepair("0x80370102"), null);
+            Check("内存不足不走修复", !Providers.SandboxProvider.CanRepair("0x8007000E"), null);
+
+            Eq("DISM 进度行", 62.3, SandboxProgress.ParsePercent("[===========62.3%====              ] "));
+            Eq("DISM 完成", 100.0, SandboxProgress.ParsePercent("[==========================100.0%==========================] "));
+            Eq("sfc 进度行（UTF-16 按单字节读入）", 4.0, SandboxProgress.ParsePercent("V\0e\0r\0i\0f\0y\0 \04\0%\0 \0"));
+            Eq("没有百分比", SandboxProgress.Unknown, SandboxProgress.ParsePercent("Version: 10.0.26100.1"));
+            Eq("超出范围不算", SandboxProgress.Unknown, SandboxProgress.ParsePercent("250%"));
+            SandboxProgress sp = SandboxProgress.Parse(new SandboxProgress { Step = 2, Steps = 3, Percent = 45.5 }.Format());
+            Check("进度往返一致", sp != null && sp.Step == 2 && sp.Steps == 3 && sp.Percent == 45.5, null);
+            sp = SandboxProgress.Parse(new SandboxProgress { Step = 1, Steps = 3 }.Format());
+            Check("还没有百分比时往返一致", sp != null && sp.Percent == SandboxProgress.Unknown, null);
+            Check("写了一半的进度被忽略", SandboxProgress.Parse("") == null && SandboxProgress.Parse("2 3") == null
+                  && SandboxProgress.Parse("4 3 10.0 1") == null, null);
+            var t0 = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+            sp = SandboxProgress.Parse(new SandboxProgress { Step = 1, Steps = 3, Started = t0 }.Format());
+            Check("重开后已用时间从真正的开始时刻算", sp != null && sp.Started == t0, null);
+
+            SandboxWork sw = SandboxWork.Parse(new SandboxWork { Kind = SandboxWork.Repair, Ok = true, Boot = 12345 }.Format());
+            Check("修复结果往返一致", sw != null && sw.Kind == SandboxWork.Repair && sw.Ok && sw.Boot == 12345, null);
+            Check("残缺的修复结果被忽略", SandboxWork.Parse("") == null && SandboxWork.Parse("repair ok") == null
+                  && SandboxWork.Parse("x ok 1") == null, null);
+            Eq("修复完没重启就重开：等重启", SandboxStep.RestartToRemove,
+               SandboxRepair.Next(SandboxRepair.StageRemoved, SandboxRepair.Rebooted(1000, 1002), true));
+            Eq("修复完先重启再重开：直接进入下一步", SandboxStep.Enable,
+               SandboxRepair.Next(SandboxRepair.StageRemoved, SandboxRepair.Rebooted(1000, 5000), false));
+
+            var saved = AppSettings.CreateDefault();
+            Check("默认设置没有进行中的修复", string.IsNullOrEmpty(saved.SandboxRepairStage), null);
+            Check("提权参数识别 --sandbox-repair",
+                  Elevated.SetupHost.ParseArgs(new[] { "--setup", "C:\\x", "--sandbox-repair" }).SandboxRepair, null);
+        }
+
+        private static void TestSandboxFailure()
+        {
+            Eq("取出报错文字里的错误码", "0x80070490",
+               Providers.SandboxProvider.ExtractErrorCode("Windows 沙盒无法初始化。\r\n\r\n找不到元素。 (0x80070490)"));
+            Eq("错误码统一成大写", "0x8007000E", Providers.SandboxProvider.ExtractErrorCode("(0x8007000e)"));
+            Eq("普通文字不算失败", null, Providers.SandboxProvider.ExtractErrorCode("Windows Sandbox"));
+            Eq("成功码不算失败", null, Providers.SandboxProvider.ExtractErrorCode("0x00000000"));
+            Eq("位数不对不算失败", null, Providers.SandboxProvider.ExtractErrorCode("0x800704901"));
+            Eq("空文字不算失败", null, Providers.SandboxProvider.ExtractErrorCode(null));
+            Check("失败说明包含错误码",
+                  Providers.SandboxProvider.DescribeFailure("0x80070490").Contains("0x80070490"), null);
+            Check("没有窗口时不显示内部标记",
+                  !Providers.SandboxProvider.DescribeFailure(Providers.SandboxProvider.NoWindow)
+                      .Contains(Providers.SandboxProvider.NoWindow), null);
+        }
+
         private static void TestDesktopExitCallbacks()
         {
             Check("当前注销尝试且仍处于等待阶段：接受结果",
@@ -740,6 +960,24 @@ namespace ParaDesk.Diagnostics
             Eq("BuildCommand 带参数：路径加引号", @"""C:\a b\ParaDesk.exe"" --childagent",
                RunKeyStore.BuildCommand(exePath, "--childagent"));
             Eq("BuildCommand 无参数", @"""C:\a b\ParaDesk.exe""", RunKeyStore.BuildCommand(exePath, null));
+
+            Check("守护没注册过：方案用不到也要注册（拦错误框）", CrossDeviceSettings.ShouldRegisterAgent(false, false, true), null);
+            Check("守护已注册且启用：不重复注册", !CrossDeviceSettings.ShouldRegisterAgent(true, true, true), null);
+            Check("守护被用户禁用、方案用不到：尊重用户", !CrossDeviceSettings.ShouldRegisterAgent(false, true, false), null);
+            Check("守护被禁用但方案需要：重新启用", CrossDeviceSettings.ShouldRegisterAgent(true, true, false), null);
+
+            uint sid;
+            string[] launchArgs = AgentLauncher.BuildArguments(4).Split(' ');
+            Check("守护能读出主程序给的会话编号", Ui.ChildSessionAgent.TryParseSession(launchArgs, out sid) && sid == 4, null);
+            Check("Run 键拉起时没有会话编号", !Ui.ChildSessionAgent.TryParseSession(new[] { "--childagent" }, out sid), null);
+            Check("会话编号不是正整数时忽略", !Ui.ChildSessionAgent.TryParseSession(new[] { "--childagent", "x" }, out sid)
+                  && !Ui.ChildSessionAgent.TryParseSession(new[] { "--childagent", "0" }, out sid), null);
+
+            var snap = new DesktopStateSnapshot { Running = true, ChildSessionExists = true, ChildSessionId = 4 };
+            Check("主程序在别的会话、编号一致：在分身桌面里", SystemStatus.StateMatchesChild(4, snap, 1), null);
+            Check("编号不一致：不在分身桌面里", !SystemStatus.StateMatchesChild(1, snap, 1), null);
+            Check("主程序就在本会话：不在分身桌面里", !SystemStatus.StateMatchesChild(4, snap, 4), null);
+            Check("主程序已退出：旧编号不可信", !SystemStatus.StateMatchesChild(4, snap, -1), null);
 
             SplitIs("能拆回 BuildCommand 的结果", RunKeyStore.BuildCommand(exePath, "--childagent"), exePath, "--childagent");
             SplitIs("没加引号、含空格：按 .exe 结尾切", @"C:\a b\ParaDesk.exe --minimized", exePath, "--minimized");

@@ -12,7 +12,6 @@ namespace ParaDesk.Core
     {
         public const string ProductName = "ParaDesk";
         public const string ProductNameZh = "分身桌面";
-        public const string Tagline = "给你的电脑开分身";
 
         public const string MutexNameGlobal = "Global\\ParaDeskSingleInstance";
         public const string MutexNameLocal = "Local\\ParaDeskSingleInstance";
@@ -62,11 +61,9 @@ namespace ParaDesk.Core
 
         public static string SettingsPath { get { return Path.Combine(DataDir, "settings.json"); } }
 
-        public static string LogPath { get { return Log.Path0; } }
-
         public static string ExecutablePath
         {
-            get { return Assembly.GetEntryAssembly().Location; }
+            get { return typeof(AppInfo).Assembly.Location; }
         }
 
         public static string BuildId

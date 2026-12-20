@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Threading;
 
 namespace ParaDesk.Core
@@ -8,16 +9,14 @@ namespace ParaDesk.Core
     /// <summary>
     /// 轻量本地化。
     ///
-    /// 不用 resx 卫星程序集：那套要为运行时切换额外引框架，而本程序只有两种语言、
-    /// 字符串量可控。这里用内嵌字典 + 运行时查表，切换语言无需重启，
-    /// 也不给发行包增加任何文件。将来语言变多再迁 resx 不迟。
+    /// 使用简体中文原文作键，其他语言随程序内嵌。
     /// </summary>
     internal static partial class L
     {
         private static Dictionary<string, string> _map;
         private static string _lang = "zh";
 
-        /// <summary>当前语言：zh 或 en。</summary>
+        /// <summary>当前已解析的界面语言。</summary>
         public static string Current { get { return _lang; } }
 
         public static event EventHandler Changed;
@@ -30,26 +29,86 @@ namespace ParaDesk.Core
             Apply(lang, true);
         }
 
-        public static void Apply(string lang, bool writeLog)
+        internal sealed class Language
         {
-            string resolved = lang;
+            public string Code { get; }
+            public string Culture { get; }
+            public string Flag { get; }
+            private readonly string _name;
+            public string Name => Code == "auto" ? T(_name) : _name;
+
+            internal Language(string code, string culture, string name, string flag)
+            {
+                Code = code;
+                Culture = culture;
+                _name = name;
+                Flag = flag;
+            }
+        }
+
+        internal static readonly Language[] Languages =
+        {
+            new Language("auto", null, "跟随系统 / Auto", "auto"),
+            new Language("zh", "zh-CN", "简体中文", "cn"),
+            new Language("zh-Hant", "zh-TW", "繁體中文", "cn"),
+            new Language("en", "en-US", "English", "us"),
+            new Language("ja", "ja-JP", "日本語", "jp"),
+            new Language("ko", "ko-KR", "한국어", "kr"),
+            new Language("es", "es-ES", "Español", "es"),
+            new Language("fr", "fr-FR", "Français", "fr"),
+            new Language("de", "de-DE", "Deutsch", "de"),
+        };
+
+        internal static string Resolve(string lang, CultureInfo system)
+        {
             if (string.IsNullOrEmpty(lang) || lang == "auto")
             {
-                try
+                switch (system.TwoLetterISOLanguageName)
                 {
-                    var name = SystemUiCulture.TwoLetterISOLanguageName;
-                    resolved = name == "zh" ? "zh" : "en";
+                    case "zh":
+                        switch (system.Name.ToLowerInvariant())
+                        {
+                            case "zh-tw": case "zh-hk": case "zh-mo":
+                            case "zh-hant": case "zh-cht": return "zh-Hant";
+                            default: return system.Name.StartsWith("zh-Hant-", StringComparison.OrdinalIgnoreCase)
+                                ? "zh-Hant" : "zh";
+                        }
+                    default:
+                        string code = system.TwoLetterISOLanguageName;
+                        return Array.Exists(Languages, l => l.Code == code) ? code : "en";
                 }
-                catch { resolved = "zh"; }
             }
-            if (resolved != "zh" && resolved != "en") resolved = "zh";
+            return Array.Exists(Languages, l => l.Code == lang) ? lang : "zh";
+        }
 
+        internal static Dictionary<string, string> LoadTranslations(string lang)
+        {
+            if (lang == "zh") return null;
+            if (lang == "en") return BuildEnglish();
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            using (var stream = typeof(L).Assembly.GetManifestResourceStream("ParaDesk.Locales." + lang + ".tsv"))
+            using (var reader = new StreamReader(stream))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    var fields = line.Split('\t');
+                    if (fields.Length != 2) throw new InvalidDataException(lang + ": " + line);
+                    result.Add(fields[0].Replace(@"\n", "\n"), fields[1].Replace(@"\n", "\n"));
+                }
+            }
+            return result;
+        }
+
+        public static void Apply(string lang, bool writeLog)
+        {
+            string resolved = Resolve(lang, SystemUiCulture);
+            _map = LoadTranslations(resolved);
             _lang = resolved;
-            _map = resolved == "en" ? BuildEnglish() : null;   // 中文即键本身，无需查表
 
             try
             {
-                var ci = new CultureInfo(resolved == "en" ? "en-US" : "zh-CN");
+                var ci = CultureInfo.GetCultureInfo(Array.Find(Languages, l => l.Code == resolved).Culture);
                 Thread.CurrentThread.CurrentUICulture = ci;
             }
             catch { }
@@ -152,7 +211,6 @@ namespace ParaDesk.Core
                 Add("日志与反馈", "Logs & feedback");
                 Add("运行日志", "Activity log");
                 Add("使用引导", "Guided setup");
-                Add("出问题时先看这里", "Start here when something goes wrong");
                 Add("环境正常", "Environment OK");
                 Add("有未通过项", "Some checks failed");
 
@@ -212,6 +270,7 @@ namespace ParaDesk.Core
                 Add("帧率上限", "Frame rate cap");
                 Add("全局热键", "Global hotkeys");
                 Add("开机自动启动", "Run at startup");
+                Add("登录 Windows 后自动运行 ParaDesk。", "Run ParaDesk when you sign in to Windows.");
                 Add("关闭主窗口时最小化到托盘", "Minimize to tray on close");
                 Add("登录凭据", "Credentials");
                 Add("打开文件夹", "Open folder");
@@ -281,20 +340,15 @@ namespace ParaDesk.Core
 
                 Add("ParaDesk 分身桌面", "ParaDesk");
                 Add("正在检查环境…", "Checking environment…");
-                Add("在每块显示器上显示编号", "Show a number on each monitor");
 
                 // 桌面
-                Add("系统同时只允许一个分身桌面；需要更多隔离桌面时可用 Windows 沙盒。",
-                    "Windows allows only one parallel desktop at a time. For more isolated desktops, use Windows Sandbox.");
+                Add("临时隔离环境，关闭后内容会丢失。", "Temporary isolated environment; its contents are lost when closed.");
 
                 // 画面
 
                 // 输入与共享
 
                 // 录制
-                Add("选择目标后点「开始录制」。", "Pick a target, then press Start recording.");
-                Add("系统声音或麦克风", "System audio or microphone");
-                Add("关闭后画面中不出现鼠标", "Turn off to keep the pointer out of the video");
                 Add("按窗口录制才能拍到分身桌面",
                     "Only window capture can record the parallel desktop");
 
@@ -334,15 +388,11 @@ namespace ParaDesk.Core
                 Add("录制未成功", "Recording did not finish");
                 Add("有热键注册失败", "A hotkey failed to register");
                 Add("热键已生效", "Hotkeys are active");
-                Add("现在可以在任何程序里使用这些组合键。",
-                    "You can now use these combinations from any app.");
 
                 // 向导
                 Add("第 {0} / {1} 步", "Step {0} of {1}");
                 Add("这台电脑无法使用分身桌面", "This PC can't run a parallel desktop");
                 Add("全部就绪", "All set");
-                Add("无需额外配置，可以直接跳到选择显示位置。",
-                    "Nothing to configure — skip straight to choosing where it appears.");
                 Add("有几项需要配置", "A few things need configuring");
                 Add("配置完成", "Setup complete");
                 Add("需要重启电脑", "A restart is required");
@@ -390,8 +440,6 @@ namespace ParaDesk.Core
                     "Run this program on the main desktop — it looks like you're inside the parallel desktop.");
                 Add("系统缺少远程桌面客户端控件，无法运行。",
                     "The Remote Desktop client control is missing, so this can't run.");
-                Add("配置已写入，但子会话监听器需重启电脑后才会启动。请重启电脑。",
-                    "The settings are written, but the child-session listener only starts after a restart. Please restart the PC.");
                 Add("环境尚未就绪。", "The environment isn't ready yet.");
                 Add("环境检查未通过。", "The environment check didn't pass.");
                 Add("通道可用", "Channel available");
@@ -414,7 +462,6 @@ namespace ParaDesk.Core
                 Add("详见上方列表。", "See the list above.");
                 Add("已启用", "Enabled");
                 Add("未启用", "Disabled");
-                Add("配置完成后需重启电脑一次才会就绪", "Ready after one restart following setup");
                 Add("Windows 家庭版不含子会话功能，需要专业版及以上。分身桌面与沙盒桌面都用不了，录制和截图仍可正常使用。",
                     "Windows Home has no child sessions — Pro or higher is required. Neither the parallel desktop nor the sandbox desktop is available; recording and screenshots still work.");
 
@@ -424,16 +471,17 @@ namespace ParaDesk.Core
                 Add("系统未启用「Windows 沙盒」功能，可在「启用或关闭 Windows 功能」中开启（需重启）。",
                     "Windows Sandbox isn't enabled. Turn it on in “Turn Windows features on or off” (needs a restart).");
                 Add("启动沙盒失败：", "Couldn't start the sandbox: ");
-                Add("沙盒桌面已在运行。系统同时只允许一个沙盒实例。",
-                    "The sandbox desktop is already running — Windows allows only one instance.");
-                Add("沙盒桌面是即抛环境：关闭后里面的一切都会丢失，且与主桌面不共享文件。",
-                    "The sandbox desktop is disposable: everything inside is lost when it closes, and it shares no files with your main desktop.");
-                Add("已为你映射共享文件夹（可读写）：", "A shared folder has been mapped (read/write):");
-                Add("若你要的是「AI 接着我的工作继续干」，请用分身桌面而不是沙盒。",
-                    "If what you want is “let the AI carry on my work”, use the parallel desktop, not the sandbox.");
+                Add("沙盒桌面已在运行。", "The sandbox desktop is already running.");
+                Add("关闭沙盒后，其中的内容会全部丢失。", "Everything in the sandbox is lost when it closes.");
+                Add("共享文件夹（可读写）：", "Shared folder (read/write):");
                 Add("确定启动吗？", "Start it?");
-                Add("沙盒桌面正在启动，首次启动需要一点时间。",
-                    "The sandbox desktop is starting — the first launch takes a moment.");
+                Add("首次启动需要一点时间。", "The first launch takes a moment.");
+                Add("正在启动沙盒…", "Starting sandbox…");
+                Add("请先关闭沙盒报错窗口，再重试。", "Close the sandbox error window, then try again.");
+                Add("Windows 沙盒启动超时。", "Windows Sandbox timed out while starting.");
+                Add("Windows 沙盒启动失败，错误代码 {0}。", "Windows Sandbox failed to start, error code {0}.");
+                Add("请在 BIOS/UEFI 中开启 CPU 虚拟化。", "Turn on CPU virtualization in BIOS/UEFI.");
+                Add("内存不足，请关闭一些程序后重试。", "Not enough memory. Close some apps and try again.");
 
                 // 连接
                 Add("正在连接分身桌面……", "Connecting to the parallel desktop…");
@@ -464,16 +512,10 @@ namespace ParaDesk.Core
                     "4. Components such as Phone Link conflict with child sessions.");
                 Add("分身桌面仍在运行", "The parallel desktop is still running");
                 Add("正在关闭分身桌面，请稍候…", "Closing the parallel desktop, please wait…");
-                Add("关闭桌面会结束分身桌面里正在运行的所有程序（相当于注销登录）。",
-                    "Closing the desktop ends every program running inside it — the same as signing out.");
-                Add("若只想收起画面、让里面的程序继续跑，请选择「收起」。",
-                    "To just put the view away and let those programs keep running, choose Hide.");
+                Add("关闭后，分身桌面里的所有程序都会结束。", "Closing ends every program in the parallel desktop.");
+                Add("如需保留程序运行，请使用「收起」。", "To keep programs running, use Hide instead.");
                 Add("确定关闭吗？", "Close it?");
                 Add("关闭桌面失败，详见日志。", "Couldn't close the desktop — see the log.");
-                Add("分身桌面正在运行。退出 {0} 只会收起画面，",
-                    "The parallel desktop is running. Quitting {0} only puts the view away —");
-                Add("桌面里的程序会继续在后台运行。",
-                    "the programs inside keep running in the background.");
                 Add("确定退出吗？", "Quit anyway?");
                 Add("分身桌面", "Parallel desktop");
                 Add("已开启仅查看：你的键鼠不会作用到分身桌面。",
@@ -541,8 +583,6 @@ namespace ParaDesk.Core
                 Add("{0}采集失败（{1} 0x{2}）", "{0} capture failed ({1} 0x{2})");
 
                 // 主界面杂项
-                Add("修改后需重新启动分身桌面才生效",
-                    "Takes effect after the parallel desktop is restarted");
                 Add("跟随显示器（{0}）", "Match monitor ({0})");
                 Add("原生", "native");
                 Add("（该屏未报告支持）", "(not reported as supported)");
@@ -564,10 +604,8 @@ namespace ParaDesk.Core
                 Add("未检测到 Edge 或 Chrome。", "Neither Edge nor Chrome was found.");
                 Add("未能创建任何快捷方式：", "No shortcuts could be created:");
                 Add("已在桌面创建以下快捷方式：", "These shortcuts were created on the desktop:");
-                Add("用它启动的浏览器使用独立配置，可与主桌面的浏览器同时运行。",
-                    "A browser started from one uses its own profile and can run alongside the main desktop's browser.");
-                Add("把它拖进分身桌面里使用即可（两边共用同一个桌面文件夹）。",
-                    "Just drag it into the parallel desktop — both sides share the same Desktop folder.");
+                Add("使用独立配置，可与主桌面的浏览器同时运行。", "Uses its own profile and can run alongside the main desktop's browser.");
+                Add("请在分身桌面中打开。", "Open it inside the parallel desktop.");
                 Add("以下未能创建：", "These couldn't be created:");
                 Add("点击选择分身桌面显示的位置", "Click to choose where the parallel desktop appears");
 
@@ -578,7 +616,6 @@ namespace ParaDesk.Core
                 Add("清空失败：", "Couldn't clear it: ");
 
                 // ---- 「画面」页：目标显示器与作用域 ----
-                Add("以下设置随方案保存。", "These settings are saved with the profile.");
 
                 Add("目标显示器", "Target monitor");
                 Add("自动", "Automatic");
@@ -586,15 +623,12 @@ namespace ParaDesk.Core
                 // 精简后的说明文案
                 Add("默认 30 FPS。需要管理员授权，重启电脑后生效。",
                     "30 FPS by default. Needs administrator approval and a restart.");
-                Add("窗口被遮挡也不影响录制内容。", "Covering the window doesn't affect the recording.");
-                Add("未选目标时自动录分身桌面", "Records the parallel desktop when no target is picked");
 
                 Add("修复", "Fix");
                 Add("系统组件缺失，无法修复", "System component missing — can't be fixed");
                 Add("重命名", "Rename");
                 Add("重命名显示器", "Rename monitor");
-                Add("给这块屏起个名字", "Give this screen a name");
-                Add("例如：左侧竖屏、AI 工作屏", "e.g. Left portrait, AI workspace");
+                Add("例如：左侧竖屏", "e.g. Left portrait");
                 Add("{0}　{1}×{2}{3}", "{0}　{1}×{2}{3}");
                 Add("　主屏", "　primary");
                 Add("这块显示器已断开，插回后才能改名。",
@@ -602,16 +636,8 @@ namespace ParaDesk.Core
                 Add("自动（现在是 {0}）", "Automatic (currently {0})");
                 Add("{0}（{1}×{2}）", "{0} ({1}×{2})");
                 Add("{0}（{1}×{2}，主屏）", "{0} ({1}×{2}, primary)");
-                Add("连接中即时生效，无需断开重连；选项来自 {0} 实际支持的模式",
-                    "Applies instantly while connected — no reconnect. Options come from the modes {0} actually supports");
-                Add("分身桌面正显示在 {0} 上；换一块会立刻搬过去。",
-                    "The parallel desktop is on {0} right now; picking another moves it immediately.");
-                Add("未指定时用主屏之外的第一块，现在是 {0}。",
-                    "With none chosen it uses the first screen that isn't primary — currently {0}.");
                 Add("{0} 已断开，画面暂时放在 {1}；插回后会自动回到原屏。",
                     "{0} is disconnected, so the view sits on {1} for now; it returns automatically when you plug it back in.");
-                Add("分身桌面正在运行；换一块屏会立刻搬过去。",
-                    "The parallel desktop is running; picking another screen moves it immediately.");
 
                 // 目标屏被拔掉：只提示，绝不改写 MonitorDevice
                 Add("{0}（已断开）", "{0} (disconnected)");
@@ -620,19 +646,14 @@ namespace ParaDesk.Core
                 // ---- 「画面」页：全局设置分节 ----
 
                 Add("全局设置", "System-wide");
-                Add("全系统", "system-wide");
                 Add("（超出目标屏的 {0}Hz）", " (beyond the target screen's {0}Hz)");
                 Add("目标屏刷新率", "target screen's refresh rate");
                 Add("{0} FPS（当前整机设置）", "{0} FPS (current system-wide setting)");
                 Add("应用", "Apply");
-                Add("需要一次管理员授权", "Requires one administrator approval");
 
                 // ---- 按需配置：不再有独立的「首次配置」步骤 ----
 
-                Add("分身桌面需要先让 Windows 打开「子会话」功能，这要一次管理员授权（只需一次，之后不再需要）。",
-                    "The parallel desktop needs Windows child sessions turned on, which takes one administrator approval — once only, never again.");
-                Add("接下来会弹出管理员授权窗口，请选择「是」。",
-                    "An administrator prompt will appear next — choose Yes.");
+                Add("首次使用需要配置 Windows 子会话，需要一次管理员授权。", "First use requires setting up Windows child sessions, with one administrator approval.");
                 Add("现在配置吗？", "Set it up now?");
 
                 // 首次运行时就地生成的默认数据——必须跟着系统语言走，
@@ -658,17 +679,79 @@ namespace ParaDesk.Core
                     "Restart the PC, then just start the desktop — no need to run setup again.");
                 Add("详细信息：", "Details:");
 
+                // 沙盒处理进度
+                Add("沙盒仍在处理中，退出后会在后台继续，请勿关机。重新打开 ParaDesk 可查看进度。", "Sandbox work is still running. It continues in the background after you exit, so don't turn off the PC. Reopen ParaDesk to see its progress.");
+                Add("沙盒处理进度", "Sandbox progress");
+                Add("正在等待沙盒窗口出现…", "Waiting for the Sandbox window…");
+                Add("等待管理员授权…", "Waiting for administrator approval…");
+                Add("已用时 {0}", "{0} elapsed");
+                Add("第 {0} 项，共 {1} 项：{2}", "Task {0} of {1}: {2}");
+                Add("修复系统组件", "Repairing system components");
+                Add("检查系统文件", "Checking system files");
+                Add("移除沙盒功能", "Removing the Sandbox feature");
+
+                // 沙盒修复引导
+                Add("正在处理…",
+                    "Working…");
+                Add("重启电脑",
+                    "Restart PC");
+                Add("继续修复",
+                    "Continue repair");
+                Add("正在启用沙盒功能，请勿关机。",
+                    "Enabling Sandbox. Don't turn off the PC.");
+                Add("正在修复系统组件，可能需要 10–30 分钟，请勿关机。",
+                    "Repairing system components. This can take 10–30 minutes. Don't turn off the PC.");
+                Add("沙盒修复：请先重启电脑，完成系统更新。",
+                    "Sandbox repair: restart the PC first to finish system updates.");
+                Add("沙盒修复 1/3：修复系统组件。",
+                    "Sandbox repair 1/3: repair system components.");
+                Add("沙盒修复 1/3 已完成，请重启电脑。",
+                    "Sandbox repair 1/3 is done. Restart the PC.");
+                Add("沙盒修复 2/3：重新启用沙盒功能。",
+                    "Sandbox repair 2/3: turn Sandbox back on.");
+                Add("沙盒功能已就绪，请启动一次确认。",
+                    "Sandbox is ready. Start it once to check.");
+                Add("需要先重启电脑，完成系统更新。",
+                    "The PC needs a restart first to finish system updates.");
+                Add("系统组件已修复，需要重启电脑后继续。",
+                    "System components are repaired. Restart the PC to continue.");
+                Add("请先保存工作。重启并登录后会自动打开 ParaDesk。",
+                    "Save your work first. ParaDesk opens automatically after you restart and sign in.");
+                Add("现在重启吗？",
+                    "Restart now?");
+                Add("无法重启，请手动重启电脑：",
+                    "Couldn't restart. Please restart the PC yourself:");
+                Add("ParaDesk 可以引导你修复：",
+                    "ParaDesk can guide you through a repair:");
+                Add("1. 修复系统组件（10–30 分钟，需要联网）",
+                    "1. Repair system components (10–30 minutes, needs internet)");
+                Add("2. 重启后重新启用沙盒功能",
+                    "2. Restart, then turn Sandbox back on");
+                Add("3. 再次重启后启动沙盒确认",
+                    "3. Restart again, then start the sandbox to check");
+                Add("现在开始吗？",
+                    "Start now?");
+                Add("将修复系统组件，需要管理员授权和联网，可能需要 10–30 分钟。",
+                    "This repairs system components. It needs administrator approval and internet, and can take 10–30 minutes.");
+                Add("系统组件修复失败。请检查网络并安装 Windows 更新后重试。",
+                    "Couldn't repair system components. Check your connection, install Windows updates, and try again.");
+                Add("如果仍无法解决，需要重新安装 Windows 系统文件。Windows 11 可在「设置 → 系统 → 恢复」的「使用 Windows 更新修复问题」中操作，会保留应用和文件；没有该选项时，请使用 Windows 安装介质。",
+                    "If that doesn't help, Windows system files need reinstalling. On Windows 11, use “Fix problems using Windows Update” in Settings → System → Recovery, which keeps your apps and files. If you don't see that option, use Windows installation media.");
+                Add("现在打开恢复设置吗？",
+                    "Open Recovery settings now?");
+                Add("沙盒组件已修复，请重启电脑后继续。",
+                    "Sandbox components are repaired. Restart the PC to continue.");
+                Add("沙盒修复失败，详见日志。",
+                    "Sandbox repair failed — see the log.");
+
                 // 沙盒功能启用
                 Add("启用沙盒功能", "Enable Sandbox");
-                Add("正在启用…", "Enabling…");
-                Add("将启用 Windows 沙盒功能。这是 Windows 的可选组件，需要一次管理员授权，装完要重启电脑才能使用。",
-                    "This enables Windows Sandbox, an optional Windows component. It needs one administrator approval, and a restart before it can be used.");
+                Add("启用 Windows 沙盒需要管理员授权，完成后需重启电脑。", "Enabling Windows Sandbox needs administrator approval and a restart.");
                 Add("现在启用吗？", "Enable it now?");
                 Add("沙盒功能已启用，重启电脑后即可使用。",
                     "Sandbox is enabled. Restart the PC to start using it.");
                 Add("启用沙盒功能失败，详见日志。", "Couldn't enable Sandbox — see the log.");
-                Add("同时会关掉跨设备恢复，并挡掉它在分身桌面里弹的那个系统错误框。",
-                    "It also turns off Cross Device Resume and suppresses the system error dialog it raises inside the parallel desktop.");
+                Add("同时会关闭「跨设备恢复」，并拦截它在分身桌面中的错误框。", "It also turns off Cross Device Resume and blocks its error dialog in the parallel desktop.");
                 Add("启动桌面时自动启用", "Enabled when you start the desktop");
                 Add("启动桌面时自动启动", "Started when you start the desktop");
                 Add("重新配置系统", "Reconfigure the system");
@@ -679,12 +762,8 @@ namespace ParaDesk.Core
                 Add("保存失败，详见日志。", "Save failed — see the log.");
                 Add("登录凭据", "Credentials");
                 Add("保存登录凭据", "Save sign-in credentials");
-                Add("分身桌面通常使用当前登录身份。需要保存凭据时，请输入账户密码，不能使用 Windows Hello PIN。Microsoft 账户名使用 MicrosoftAccount\\邮箱。保存凭据不代表 Windows 已验证登录成功。",
-                    "The parallel desktop usually uses your current identity. If you save credentials, enter the account password, not a Windows Hello PIN. For a Microsoft account, use MicrosoftAccount\\email. Saving credentials does not confirm a successful Windows sign-in.");
                 Add("点「启动桌面」即可自动完成配置（需要一次管理员授权）。",
                     "Press Start desktop and it configures itself (one administrator approval).");
-                Add("RPC 服务器不可用 —— 子会话监听器未启动（配置后需重启电脑）",
-                    "RPC server unavailable — the child-session listener isn't running (a restart is needed after setup)");
                 Add("无法建立连接：远程桌面监听器未启用。请重启电脑后再试。",
                     "Can't connect: the Remote Desktop listener isn't enabled. Restart the PC and try again.");
                 Add("1. 系统配置尚未完成，或配置后尚未重启电脑；",

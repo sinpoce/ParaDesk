@@ -38,6 +38,20 @@ namespace ParaDesk.Shell
             RefreshAll();
         }
 
+        private void OnCopyIntegration(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var mode = (string)((FrameworkElement)sender).Tag;
+                var cli = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "paradesk-cli.exe");
+                var text = mode == "cli" ? "& '" + cli.Replace("'", "''") + "' status --json"
+                    : McpServer.Configuration();
+                Clipboard.SetText(text);
+                Info(L.T("已复制到剪贴板"));
+            }
+            catch (Exception ex) { Log.Error("复制 MCP / CLI 配置失败", ex); Warn(L.T("复制失败")); }
+        }
+
         private void OnCopyDiagnostics(object sender, RoutedEventArgs e)
         {
             try

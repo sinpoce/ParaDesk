@@ -17,7 +17,7 @@ using WinTimer = System.Windows.Forms.Timer;
 
 namespace ParaDesk.Ui
 {
-    internal class AppContext : ApplicationContext
+    internal partial class AppContext : ApplicationContext
     {
         private const int RecordingFinalizeTimeoutMs = 20000;
 
@@ -162,6 +162,7 @@ namespace ParaDesk.Ui
         private WinTimer _recordWatch;
         private bool _lowDiskWarned;
         private DesktopSurface _autoRecordedSurface;
+        private DesktopSurface _agentLaunchedSurface;
 
         public bool IsRecording
         {
@@ -178,11 +179,6 @@ namespace ParaDesk.Ui
         public TimeSpan RecordingElapsed
         {
             get { return _recorder == null ? TimeSpan.Zero : _recorder.Elapsed; }
-        }
-
-        public DateTime? RecordingStartedAt
-        {
-            get { return IsRecording ? _recorder.StartedAt : (DateTime?)null; }
         }
 
         private Recording.RecordingOptions RecOptions
@@ -531,7 +527,7 @@ namespace ParaDesk.Ui
 
         public AppContext(bool startMinimized) : this(startMinimized, null) { }
 
-        public AppContext(bool startMinimized, AppSettings preloaded)
+        public AppContext(bool startMinimized, AppSettings preloaded, bool justUpdated = false)
         {
             _uiAnchor = new Control();
             IntPtr force = _uiAnchor.Handle;   // 必须在 UI 线程上真正建出句柄
@@ -592,6 +588,7 @@ namespace ParaDesk.Ui
             }
             catch (Exception ex) { Log.Error("启动时按显示器组合挑选方案失败", ex); }
 
+            ResumeSandboxWork();
             UpdateShutdownBlock();
             RefreshTray();
 
@@ -603,8 +600,7 @@ namespace ParaDesk.Ui
             }
 
             RunStartupMaintenance();
-            if (_settings.AutoStartDesktop) ScheduleAutoStart();
-            if (_settings.CheckUpdates) CheckForUpdatesInBackground();
+            if (_settings.AutoStartDesktop && !justUpdated) ScheduleAutoStart();
         }
 
         private void RunStartupMaintenance()
@@ -621,14 +617,31 @@ namespace ParaDesk.Ui
             return p != null && (p.KeepAwake || !string.IsNullOrEmpty((p.StartupCommand ?? "").Trim()));
         }
 
-        private static void EnsureAgentRegistered()
+        private static void EnsureAgentForDesktop(DesktopProfile p)
         {
             try
             {
-                if (!CrossDeviceSettings.EnsureAgentRegistered())
-                    Log.Warn("子会话守护未能注册，启动命令与保持唤醒不会生效");
+                if (!CrossDeviceSettings.EnsureAgentForDesktop(ProfileNeedsAgent(p)))
+                    Log.Warn("子会话守护未能注册，错误框拦截、启动命令与保持唤醒不会生效");
             }
             catch (Exception ex) { Log.Error("注册子会话守护失败", ex); }
+        }
+
+        /// <summary>登录完成后立刻拉起守护。已经在运行时，新拉起的那个会自己退出。</summary>
+        private static void LaunchAgent()
+        {
+            try
+            {
+                if (!CrossDeviceSettings.IsEnabled()) return;   // 用户在启动项里禁用了它
+                uint id = SystemStatus.ChildSessionId();
+                if (id == NativeMethods.NoChildSession || id == 0)
+                {
+                    Log.Warn("分身桌面已登录，但查不到会话编号，没有直接拉起守护");
+                    return;
+                }
+                AgentLauncher.LaunchAsync(id);
+            }
+            catch (Exception ex) { Log.Error("拉起子会话守护失败", ex); }
         }
 
         private void ScheduleAutoStart()
@@ -660,32 +673,6 @@ namespace ParaDesk.Ui
             _autoStartTimer.Stop();
             _autoStartTimer.Dispose();
             _autoStartTimer = null;
-        }
-
-        private void CheckForUpdatesInBackground()
-        {
-            try
-            {
-                UpdateChecker.CheckAsync(delegate(UpdateInfo info, string error)
-                {
-                    PostToUi(delegate
-                    {
-                        if (_exitPhase != ExitPhase.None) return;
-                        if (error != null) { Log.Warn("检查更新失败: " + error); return; }
-                        if (info == null || !info.IsNewer)
-                        {
-                            Log.Info("检查更新：已是最新版本");
-                            return;
-                        }
-                        Log.Info("发现新版本 " + info.LatestVersion);
-                        ShowNotice(L.T("ParaDesk 有新版本"),
-                            string.Format(L.T("新版本 {0} 已发布（当前 {1}）。下载：{2}"),
-                                info.LatestVersion, AppInfo.Version, UpdateChecker.ReleasesPage),
-                            NoticeInfo.LevelInfo, false);
-                    });
-                });
-            }
-            catch (Exception ex) { Log.Error("发起更新检查失败", ex); }
         }
 
         // ---------------- 主窗口 ----------------
@@ -808,7 +795,7 @@ namespace ParaDesk.Ui
             var monitor = MonitorService.Resolve(profile.MonitorDevice);
             if (monitor == null) return L.T("未检测到可用显示器。");
 
-            if (ProfileNeedsAgent(profile)) EnsureAgentRegistered();
+            EnsureAgentForDesktop(profile);
 
             DesktopSurface s = null;
             try
@@ -864,8 +851,8 @@ namespace ParaDesk.Ui
             if (confirm && _settings.ConfirmBeforeClose && SystemStatus.HasChildSession())
             {
                 var r = MessageBox.Show(
-                    L.T("关闭桌面会结束分身桌面里正在运行的所有程序（相当于注销登录）。") + "\r\n\r\n" +
-                    L.T("若只想收起画面、让里面的程序继续跑，请选择「收起」。") + "\r\n\r\n" +
+                    L.T("关闭后，分身桌面里的所有程序都会结束。") + "\r\n\r\n" +
+                    L.T("如需保留程序运行，请使用「收起」。") + "\r\n\r\n" +
                     L.T("确定关闭吗？"),
                     AppInfo.ProductName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                 if (r != DialogResult.Yes) return;
@@ -944,6 +931,11 @@ namespace ParaDesk.Ui
                         Log.Info("自动重新接入成功");
                         _tray.Notify(AppInfo.ProductName, L.T("已重新接入分身桌面。"), ToolTipIcon.Info);
                     }
+                    if (!ReferenceEquals(_agentLaunchedSurface, s))
+                    {
+                        _agentLaunchedSurface = s;
+                        LaunchAgent();
+                    }
                     if (!ReferenceEquals(_autoRecordedSurface, s))
                     {
                         _autoRecordedSurface = s;
@@ -982,6 +974,7 @@ namespace ParaDesk.Ui
                 closed.Closed2 -= OnSurfaceClosed;
                 closed.BoundsSaved -= OnSurfaceBoundsSaved;
                 if (ReferenceEquals(closed, _autoRecordedSurface)) _autoRecordedSurface = null;
+                if (ReferenceEquals(closed, _agentLaunchedSurface)) _agentLaunchedSurface = null;
             }
 
             if (closed != null && _surface != null && !ReferenceEquals(closed, _surface) && !_surface.IsDisposed)
@@ -1309,11 +1302,93 @@ namespace ParaDesk.Ui
 
         public void RunEnableSandbox(Action<SetupResult> done)
         {
-            RunElevatedCore("--sandbox", delegate(SetupResult r)
+            RunSandboxWork(SandboxWork.Enable, "--sandbox", done);
+        }
+
+        public void RunSandboxRepair(Action<SetupResult> done)
+        {
+            RunSandboxWork(SandboxWork.Repair, "--sandbox-repair", done);
+        }
+
+        /// <summary>沙盒功能的提权操作（启用或修复）正在进行，包括上次打开程序时启动的。</summary>
+        public bool SandboxBusy { get; private set; }
+
+        /// <summary>本次沙盒提权操作已进行的时间。</summary>
+        public TimeSpan SandboxElapsed { get { return DateTime.UtcNow - _sandboxSince; } }
+
+        private DateTime _sandboxSince;
+        private WinTimer _sandboxWatch;
+
+        private void RunSandboxWork(string kind, string verb, Action<SetupResult> done)
+        {
+            if (SandboxBusy) return;
+            if (SandboxWork.IsRunning()) { ResumeSandboxWork(); return; }
+
+            // 上次异常中断留下的进度和结果不能当成这次的
+            SandboxProgress.Clear();
+            SandboxWork.Take();
+            _sandboxSince = DateTime.UtcNow;
+            SandboxBusy = true;
+            RunElevatedCore(verb, delegate(SetupResult r)
             {
+                // 阶段在这里存而不是在窗口回调里：窗口可能已经关了
+                FinishSandboxWork(kind, r);
                 bool reported = done != null && done2(done, r);
-                if (!reported) ReportSandboxResult(r);
+                if (!reported) ReportSandboxResult(kind, r);
             });
+        }
+
+        private void FinishSandboxWork(string kind, SetupResult r)
+        {
+            SandboxBusy = false;
+            SandboxProgress.Clear();
+            bool ok = r == SetupResult.Success || r == SetupResult.RebootRequired;
+            SandboxWork w = SandboxWork.Take();
+            if (ok && w == null) w = new SandboxWork { Kind = kind, Ok = true, Boot = SandboxRepair.BootTime() };
+            if (w != null) w.Apply(_settings);
+        }
+
+        /// <summary>
+        /// 启动时接上次没看到结局的沙盒操作：还在跑就继续显示进度，已经跑完就把结果记下来。
+        /// </summary>
+        private void ResumeSandboxWork()
+        {
+            if (SandboxBusy) return;
+            if (!SandboxWork.IsRunning())
+            {
+                SandboxWork w = SandboxWork.Take();
+                SandboxProgress.Clear();
+                if (w == null) return;
+                Log.Info("[沙盒] 取回上次的结果: " + w.Format());
+                w.Apply(_settings);
+                ReportSandboxResult(w.Kind, w.Ok ? SetupResult.RebootRequired : SetupResult.Failed);
+                return;
+            }
+
+            Log.Info("[沙盒] 有启用或修复正在进行，继续显示进度");
+            SandboxProgress p = SandboxProgress.Read();
+            string kind = p != null && p.Steps == 1 ? SandboxWork.Enable : SandboxWork.Repair;
+            _sandboxSince = p != null ? p.Started : DateTime.UtcNow;
+            SandboxBusy = true;
+
+            _sandboxWatch = new WinTimer { Interval = 1000 };
+            _sandboxWatch.Tick += delegate
+            {
+                if (SandboxWork.IsRunning()) return;
+                _sandboxWatch.Stop();
+                _sandboxWatch.Dispose();
+                _sandboxWatch = null;
+
+                SandboxBusy = false;
+                SandboxProgress.Clear();
+                SandboxWork w = SandboxWork.Take();   // 没有结果说明进程被中断了
+                Log.Info("[沙盒] 接续的操作已结束: " + (w == null ? "没有结果" : w.Format()));
+                if (w != null) { kind = w.Kind; w.Apply(_settings); }
+                SetupResult r = w != null && w.Ok ? SetupResult.RebootRequired : SetupResult.Failed;
+                if (_main != null && _main.IsVisible) _main.ReportSandboxWork(kind, r);
+                else ReportSandboxResult(kind, r);
+            };
+            _sandboxWatch.Start();
         }
 
         public void RunSetupFps(int fps, Action<bool> done)
@@ -1470,8 +1545,16 @@ namespace ParaDesk.Ui
             }
         }
 
-        private void ReportSandboxResult(SetupResult r)
+        private void ReportSandboxResult(string kind, SetupResult r)
         {
+            if (kind == SandboxWork.Repair)
+            {
+                if (r == SetupResult.RebootRequired || r == SetupResult.Success)
+                    _tray.Notify(AppInfo.ProductName, L.T("沙盒组件已修复，请重启电脑后继续。"), ToolTipIcon.Info);
+                else if (r == SetupResult.Failed)
+                    _tray.Notify(AppInfo.ProductName, L.T("沙盒修复失败，详见日志。"), ToolTipIcon.Warning);
+                return;
+            }
             switch (r)
             {
                 case SetupResult.Success:
@@ -2689,10 +2772,19 @@ namespace ParaDesk.Ui
                     if (rr != DialogResult.Yes) return;
                 }
 
+                if (SandboxBusy)
+                {
+                    var sr = MessageBox.Show(
+                        L.T("沙盒仍在处理中，退出后会在后台继续，请勿关机。重新打开 ParaDesk 可查看进度。") + "\r\n\r\n" +
+                        L.T("确定退出吗？"),
+                        AppInfo.ProductName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                    if (sr != DialogResult.Yes) return;
+                }
+
                 if (_settings.ConfirmBeforeClose && (DesktopAttached || SystemStatus.HasChildSession()))
                 {
                     var result = MessageBox.Show(
-                        L.T("关闭桌面会结束分身桌面里正在运行的所有程序（相当于注销登录）。") + "\r\n\r\n" +
+                        L.T("关闭后，分身桌面里的所有程序都会结束。") + "\r\n\r\n" +
                         L.T("确定退出吗？"),
                         AppInfo.ProductName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                     if (result != DialogResult.Yes) return;

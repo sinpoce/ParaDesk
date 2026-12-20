@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using Microsoft.Win32;
 using ParaDesk.Core;
 using ParaDesk.Native;
 
@@ -37,6 +38,9 @@ namespace ParaDesk.Ui
 
         private const string AgentMutexName = @"Local\ParaDeskChildAgent";
 
+        // 错误框集中在登录后的头几十秒，这段时间扫得密一些，弹出来也几乎看不见
+        private const int HotPhaseMs = 60 * 1000;
+        private const int HotSweepMs = 200;
         private const int FastPhaseMs = 3 * 60 * 1000;
         private const int FastSweepMs = 1000;
         private const int SlowSweepMs = 3000;
@@ -67,13 +71,20 @@ namespace ParaDesk.Ui
             public int LastNudgeTick;
         }
 
-        public static int Run()
+        /// <summary>
+        /// 主程序直接拉起时带着目标会话编号（--childagent 4），对得上就干活；
+        /// Run 键拉起时没有编号，自己判断。
+        /// </summary>
+        public static int Run(string[] args)
         {
             Log.ProcessTag = "agent";
 
+            uint expected;
+            bool hasExpected = TryParseSession(args, out expected);
             // 主会话里被 Run 键顺带拉起时直接退出：这个守护只在分身桌面里有意义
-            if (!SystemStatus.InsideChildSession())
+            if (hasExpected ? expected != CurrentSessionId() : !SystemStatus.InsideChildSession())
             {
+                if (hasExpected) Log.Warn("守护要在会话 " + expected + " 里运行，实际却在会话 " + CurrentSessionId() + "，退出");
                 return 0;
             }
 
@@ -99,6 +110,14 @@ namespace ParaDesk.Ui
                 GC.KeepAlive(single);
             }
             return 0;
+        }
+
+        internal static bool TryParseSession(string[] args, out uint sessionId)
+        {
+            sessionId = 0;
+            return args != null && args.Length > 1
+                && uint.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out sessionId)
+                && sessionId != 0;
         }
 
         private static void RunLoop(AgentState st)
@@ -131,7 +150,7 @@ namespace ParaDesk.Ui
                     catch (Exception ex) { Log.Debug("保持唤醒检查失败: " + ex.Message); }
                 }
 
-                Thread.Sleep(now < FastPhaseMs ? FastSweepMs : SlowSweepMs);
+                Thread.Sleep(now < HotPhaseMs ? HotSweepMs : (now < FastPhaseMs ? FastSweepMs : SlowSweepMs));
             }
         }
 
@@ -201,6 +220,11 @@ namespace ParaDesk.Ui
             if (profile == null) return;
             string command = (profile.StartupCommand ?? "").Trim();
             if (command.Length == 0) return;
+            if (!ClaimStartupCommand(sessionId))
+            {
+                Log.Info("本次登录已经执行过启动命令，不再重复");
+                return;
+            }
 
             try
             {
@@ -235,6 +259,28 @@ namespace ParaDesk.Ui
             {
                 Log.Error("执行启动命令失败（命令 " + command.Length + " 个字符）", ex);
             }
+        }
+
+        /// <summary>
+        /// 启动命令每次登录只执行一次：重新接入分身桌面时主程序会再拉一次守护，
+        /// 守护中途被结束过的话不能把命令又跑一遍。
+        /// 标记放在「Volatile Environment\会话编号」下，会话注销时由系统清掉。
+        /// </summary>
+        private static bool ClaimStartupCommand(uint sessionId)
+        {
+            const string marker = "ParaDeskStartupDone";
+            try
+            {
+                string path = @"Volatile Environment\" + sessionId.ToString(CultureInfo.InvariantCulture);
+                using (var k = Registry.CurrentUser.OpenSubKey(path, true))
+                {
+                    if (k == null) return true;
+                    if (k.GetValue(marker) != null) return false;
+                    k.SetValue(marker, 1, RegistryValueKind.DWord);
+                }
+            }
+            catch (Exception ex) { Log.Debug("记录启动命令标记失败: " + ex.Message); }
+            return true;
         }
 
         private static void ReportStartResult(Process p)

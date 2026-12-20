@@ -6,329 +6,271 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:local="clr-namespace:ParaDesk.Shell"
     Title="ParaDesk 分身桌面"
-    Width="960" Height="720"
-    MinWidth="840" MinHeight="620"
+    Width="1020" Height="760"
+    MinWidth="880" MinHeight="620"
     WindowStartupLocation="CenterScreen"
-    WindowBackdropType="Mica"
+    WindowBackdropType="None"
     ExtendsContentIntoTitleBar="True"
     WindowCornerPreference="Round"
+    FontFamily="{StaticResource PdFont}"
+    Foreground="{DynamicResource PdText}"
     Icon="pack://application:,,,/paradesk.ico">
 
-    <Grid>
+    <Grid Background="{DynamicResource PdBackdrop}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="232"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
 
-        <ui:TitleBar Grid.Row="0" Title="ParaDesk 分身桌面" ShowMaximize="True">
-            <ui:TitleBar.Icon>
-                <ui:SymbolIcon Symbol="Desktop24"/>
-            </ui:TitleBar.Icon>
-        </ui:TitleBar>
-
-        <Grid x:Name="SaveFailurePanel" Grid.Row="1" Margin="16,0,16,8" Visibility="Collapsed">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <ui:InfoBar IsOpen="True" IsClosable="False" Severity="Warning" Title="设置未保存"
-                Message="当前更改仅本次有效，请重试保存。"/>
-            <ui:Button Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Content="重试保存" Click="OnRetrySave"/>
-        </Grid>
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="200"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-
-            <!-- 侧边导航：按"用户在想什么"分组，而不是按功能实现分组 -->
-            <Border Grid.Column="0" Margin="8,0,0,8">
-                <StackPanel x:Name="NavPanel" Margin="4">
-                    <RadioButton x:Name="NavDesktop" Style="{StaticResource NavItemStyle}"
-                        local:Nav.Icon="Desktop24"
+        <!-- 侧栏悬浮在背景上，一直通到窗口顶部。按"用户在想什么"分组，而不是按功能实现分组 -->
+        <Border Grid.RowSpan="3" Margin="12,12,0,12" CornerRadius="16" Background="{DynamicResource PdRail}"
+            BorderBrush="{DynamicResource PdLine}" BorderThickness="1">
+            <DockPanel Margin="10,0,10,14">
+                <Border DockPanel.Dock="Top" Background="Transparent" Padding="9,16,0,16" MouseLeftButtonDown="OnDragWindow">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="pack://application:,,,/ParaDesk;component/Assets/icon.png" Width="32"
+                            RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <TextBlock Text="ParaDesk" Margin="10,0,0,0" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+                <!-- 常驻状态：切到别的页面时，也能看到分身桌面和录制还在不在跑 -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="12,0,0,0">
+                    <StackPanel x:Name="RailRecord" Orientation="Horizontal" Margin="0,0,0,8" Visibility="Collapsed">
+                        <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource PdRed}"/>
+                        <TextBlock Text="录制" Margin="10,0,0,0" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="RailRecordTime" Margin="8,0,0,0" FontSize="13" VerticalAlignment="Center"
+                            FontFamily="{StaticResource PdNumeric}" Foreground="{DynamicResource PdTextMuted}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="RailDot" Width="8" Height="8" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="StatusBadgeText" Margin="10,0,0,0" FontSize="12" VerticalAlignment="Center" Text="未启动"/>
+                        <TextBlock x:Name="RailUptime" Margin="8,0,0,0" FontSize="13" VerticalAlignment="Center"
+                            FontFamily="{StaticResource PdNumeric}" Foreground="{DynamicResource PdTextMuted}"/>
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="NavPanel">
+                    <RadioButton x:Name="NavDesktop" Style="{StaticResource NavItemStyle}" local:Nav.Tile="desktop"
                         Tag="Desktop" IsChecked="True" Checked="OnNavChecked" Content="桌面"/>
-                    <RadioButton x:Name="NavDisplay" Style="{StaticResource NavItemStyle}"
-                        local:Nav.Icon="Resize24"
+                    <RadioButton x:Name="NavDisplay" Style="{StaticResource NavItemStyle}" local:Nav.Tile="resize"
                         Tag="Display" Checked="OnNavChecked" Content="画面"/>
-                    <RadioButton x:Name="NavInput" Style="{StaticResource NavItemStyle}"
-                        local:Nav.Icon="ArrowSwap24"
+                    <RadioButton x:Name="NavInput" Style="{StaticResource NavItemStyle}" local:Nav.Tile="swap"
                         Tag="Input" Checked="OnNavChecked" Content="输入与共享"/>
-                    <RadioButton x:Name="NavRecord" Style="{StaticResource NavItemStyle}"
-                        local:Nav.Icon="Record24"
+                    <RadioButton x:Name="NavRecord" Style="{StaticResource NavItemStyle}" local:Nav.Tile="record"
                         Tag="Record" Checked="OnNavChecked" Content="录制"/>
-                    <RadioButton x:Name="NavHotkeys" Style="{StaticResource NavItemStyle}"
-                        local:Nav.Icon="Keyboard24"
+                    <RadioButton x:Name="NavHotkeys" Style="{StaticResource NavItemStyle}" local:Nav.Tile="keyboard"
                         Tag="Hotkeys" Checked="OnNavChecked" Content="热键"/>
-                    <Separator Margin="10,8,10,8" Opacity="0.25"/>
-                    <RadioButton x:Name="NavSettings" Style="{StaticResource NavItemStyle}"
-                        local:Nav.Icon="Settings24"
+                    <Border Height="14"/>
+                    <RadioButton x:Name="NavSettings" Style="{StaticResource NavItemStyle}" local:Nav.Tile="gear"
                         Tag="Settings" Checked="OnNavChecked" Content="设置"/>
-                    <RadioButton x:Name="NavDiag" Style="{StaticResource NavItemStyle}"
-                        local:Nav.Icon="Stethoscope24"
+                    <RadioButton x:Name="NavDiag" Style="{StaticResource NavItemStyle}" local:Nav.Tile="pulse"
                         Tag="Diag" Checked="OnNavChecked" Content="诊断"/>
-                    <RadioButton x:Name="NavAbout" Style="{StaticResource NavItemStyle}"
-                        local:Nav.Icon="Info24"
+                    <RadioButton x:Name="NavAbout" Style="{StaticResource NavItemStyle}" local:Nav.Tile="info"
                         Tag="About" Checked="OnNavChecked" Content="关于"/>
                 </StackPanel>
-            </Border>
+            </DockPanel>
+        </Border>
 
-            <ScrollViewer x:Name="PageScroller" Grid.Column="1"
-                VerticalScrollBarVisibility="Auto" Padding="20,0,20,20">
-                <StackPanel>
+        <ui:TitleBar Grid.Column="1" Title="" ShowMaximize="True"/>
 
-                    <!-- ============================ 桌面 ============================ -->
-                    <StackPanel x:Name="PageDesktop">
+        <StackPanel Grid.Row="1" Grid.Column="1">
+            <ui:InfoBar x:Name="UpdateResultBar" IsOpen="False" IsClosable="True" Visibility="Collapsed"
+                Margin="28,0,28,12" AutomationProperties.LiveSetting="Polite"/>
+            <Grid x:Name="SaveFailurePanel" Margin="28,0,28,8" Visibility="Collapsed">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <ui:InfoBar IsOpen="True" IsClosable="False" Severity="Warning" Title="设置未保存"
+                    Message="当前更改仅本次有效，请重试保存。"/>
+                <ui:Button Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Content="重试保存" Click="OnRetrySave"/>
+            </Grid>
+        </StackPanel>
 
-                        <!-- 状态：全局最重要的信息，永远在最上面 -->
-                        <ui:Card Margin="0,0,0,14">
-                            <StackPanel>
-                                <!-- 三列 Grid 而不是横向 StackPanel：后者给子元素无限宽度，
-                                TextWrapping 永远不生效，长句会直接被卡片右边裁掉 -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Border x:Name="StatusIconBg" Grid.Column="0"
-                                        Width="46" Height="46"
-                                        CornerRadius="23" Background="#22808080"
-                                        VerticalAlignment="Center">
-                                        <ui:SymbolIcon x:Name="StatusIcon" Symbol="Desktop24"
-                                            FontSize="24"
-                                            HorizontalAlignment="Center"
-                                            VerticalAlignment="Center"/>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Margin="14,0,12,0"
-                                        VerticalAlignment="Center">
-                                        <TextBlock x:Name="StatusTitle" FontSize="19"
-                                            FontWeight="SemiBold" TextWrapping="Wrap"
-                                            Text="未启动"/>
-                                        <TextBlock x:Name="StatusDetail" Margin="0,3,0,0"
-                                            TextWrapping="Wrap" Opacity="0.75"
-                                            Text="正在检查环境…"/>
-                                    </StackPanel>
-                                    <Border x:Name="StatusBadge" Grid.Column="2"
-                                        VerticalAlignment="Top" CornerRadius="11"
-                                        Padding="11,3" Background="#22808080">
-                                        <TextBlock TextWrapping="Wrap" x:Name="StatusBadgeText" FontSize="12"
-                                            FontWeight="SemiBold" Text="未启动"/>
-                                    </Border>
-                                </Grid>
+        <ScrollViewer x:Name="PageScroller" Grid.Row="2" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <!-- 窗口拉宽时内容不跟着无限变宽：说明和控件离得太远就对不上了 -->
+            <StackPanel MaxWidth="820" Margin="28,0,28,28">
 
-                                <ProgressBar x:Name="StatusProgress" Height="3" Margin="0,14,0,0"
-                                    IsIndeterminate="True" Visibility="Collapsed"/>
+                <!-- ============================ 桌面 ============================ -->
+                <StackPanel x:Name="PageDesktop">
+                    <Grid x:Name="NoticePanel" Margin="0,0,0,12" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <ui:InfoBar x:Name="NoticeBar" Grid.Column="0" IsOpen="True"
+                            IsClosable="False" Severity="Informational"
+                            Title="" Message=""/>
+                        <ui:Button x:Name="BtnNoticeDismiss" Grid.Column="1" Margin="10,0,0,0"
+                            VerticalAlignment="Center"
+                            Icon="{local:Glyph okcircle}"
+                            Content="知道了" Click="OnDismissNotice"/>
+                    </Grid>
 
-                                <Border x:Name="MetricsPanel" Margin="0,14,0,0" Visibility="Collapsed"
-                                    CornerRadius="6" Padding="0,12,0,12"
-                                    Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0">
-                                            <TextBlock TextWrapping="Wrap" x:Name="MetricUptime" HorizontalAlignment="Center"
-                                                FontSize="17" FontWeight="SemiBold" Text="—"/>
-                                            <TextBlock TextWrapping="Wrap" HorizontalAlignment="Center" FontSize="11"
-                                                Opacity="0.65" Margin="0,2,0,0" Text="运行时长"/>
-                                        </StackPanel>
-                                        <Rectangle Grid.Column="1" Width="1" Margin="6,4,6,4"
-                                            Fill="{DynamicResource ControlStrokeColorDefaultBrush}"/>
-                                        <StackPanel Grid.Column="2">
-                                            <TextBlock TextWrapping="Wrap" x:Name="MetricResolution" HorizontalAlignment="Center"
-                                                FontSize="17" FontWeight="SemiBold" Text="—"/>
-                                            <TextBlock TextWrapping="Wrap" HorizontalAlignment="Center" FontSize="11"
-                                                Opacity="0.65" Margin="0,2,0,0" Text="分辨率"/>
-                                        </StackPanel>
-                                        <Rectangle Grid.Column="3" Width="1" Margin="6,4,6,4"
-                                            Fill="{DynamicResource ControlStrokeColorDefaultBrush}"/>
-                                        <StackPanel Grid.Column="4">
-                                            <TextBlock TextWrapping="Wrap" x:Name="MetricMonitor" HorizontalAlignment="Center"
-                                                FontSize="17" FontWeight="SemiBold" Text="—"/>
-                                            <TextBlock TextWrapping="Wrap" HorizontalAlignment="Center" FontSize="11"
-                                                Opacity="0.65" Margin="0,2,0,0" Text="显示位置"/>
-                                        </StackPanel>
-                                        <Rectangle Grid.Column="5" Width="1" Margin="6,4,6,4"
-                                            Fill="{DynamicResource ControlStrokeColorDefaultBrush}"/>
-                                        <StackPanel Grid.Column="6">
-                                            <TextBlock TextWrapping="Wrap" x:Name="MetricSession" HorizontalAlignment="Center"
-                                                FontSize="17" FontWeight="SemiBold" Text="—"/>
-                                            <TextBlock TextWrapping="Wrap" HorizontalAlignment="Center" FontSize="11"
-                                                Opacity="0.65" Margin="0,2,0,0" Text="会话 ID"/>
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                            </StackPanel>
-                        </ui:Card>
+                    <!-- 主视觉：显示器就是状态本身。未启动时画面是暗的，运行时点亮 -->
+                    <local:MonitorLayoutView x:Name="LayoutView" Height="268"
+                        SelectionChanged="OnLayoutSelectionChanged"/>
 
-                        <Grid x:Name="NoticePanel" Margin="0,0,0,14" Visibility="Collapsed">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <ui:InfoBar x:Name="NoticeBar" Grid.Column="0" IsOpen="True"
-                                IsClosable="False" Severity="Informational"
-                                Title="" Message=""/>
-                            <ui:Button x:Name="BtnNoticeDismiss" Grid.Column="1" Margin="10,0,0,0"
-                                VerticalAlignment="Center"
-                                Icon="{ui:SymbolIcon CheckmarkCircle24}"
-                                Content="知道了" Click="OnDismissNotice"/>
-                        </Grid>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+                        <Ellipse x:Name="StatusDot" Width="10" Height="10" Margin="0,3,11,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="StatusTitle" FontSize="25" FontWeight="Bold" Text="未启动"/>
+                    </StackPanel>
+                    <TextBlock x:Name="StatusDetail" Margin="0,4,0,0" FontSize="14" TextWrapping="Wrap" TextAlignment="Center"
+                        Foreground="{DynamicResource PdTextMuted}" Text="正在检查环境…"/>
+                    <ProgressBar x:Name="StatusProgress" Height="3" Width="260" Margin="0,12,0,0"
+                        IsIndeterminate="True" Visibility="Collapsed"/>
 
-                        <!-- 主操作紧跟状态，永远不需要滚动。
-                        没有独立的「首次配置」按钮：需要配置时「启动桌面」会自己弹一次授权，
-                        用户只需要知道"我要开一个分身桌面"这一件事 -->
-                        <Grid Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="2*"/>
-                                <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <ui:Button x:Name="BtnPrimary" Grid.Column="0" HorizontalAlignment="Stretch"
-                                Height="44" Appearance="Primary" Icon="{ui:SymbolIcon Play24}"
-                                Content="启动桌面" Click="OnPrimary"/>
-                            <ui:Button x:Name="BtnClose" Grid.Column="2" HorizontalAlignment="Stretch"
-                                Height="44" Icon="{ui:SymbolIcon Dismiss24}"
-                                Content="关闭桌面" Click="OnCloseDesktop"/>
-                        </Grid>
-
-                        <ui:CardControl Icon="{ui:SymbolIcon Eye24}" Margin="0,0,0,18">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="仅查看" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="ViewOnlyQuickHint"
-                                        Text="不接收你的键鼠操作；程序注入不受影响"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="仅查看" x:Name="SwViewOnlyQuick" Checked="OnViewOnly" Unchecked="OnViewOnly"/>
-                        </ui:CardControl>
-
-                        <!-- 显示位置 -->
-                        <StackPanel Margin="2,0,0,8">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock TextWrapping="Wrap" Text="显示位置" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <ui:Button Margin="10,0,0,0" Padding="10,3" FontSize="12"
-                                    Icon="{ui:SymbolIcon NumberSymbol24}"
-                                    Content="识别屏幕" ToolTip="在每块显示器上显示编号"
-                                    Click="OnIdentify"/>
-                            </StackPanel>
-                            <WrapPanel Margin="0,8,0,0">
-                                <TextBlock TextWrapping="Wrap" Text="方案" VerticalAlignment="Center"
-                                    Opacity="0.7" Margin="0,0,8,0"/>
-                                <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="方案" x:Name="CbProfile" Width="170" VerticalAlignment="Center"
-                                    SelectionChanged="OnProfileSwitched"/>
-                                <ui:Button AutomationProperties.Name="另存为新方案" x:Name="BtnProfileAdd" Margin="6,0,0,0" Padding="8,4"
-                                    Icon="{ui:SymbolIcon Add24}" ToolTip="另存为新方案"
-                                    Click="OnProfileAdd"/>
-                                <ui:Button AutomationProperties.Name="重命名方案" Margin="4,0,0,0" Padding="8,4" Icon="{ui:SymbolIcon Rename24}" ToolTip="重命名方案" Click="OnProfileRename"/>
-                                <ui:Button AutomationProperties.Name="删除当前方案" x:Name="BtnProfileDel" Margin="4,0,0,0" Padding="8,4"
-                                    Icon="{ui:SymbolIcon Delete24}" ToolTip="删除当前方案"
-                                    Click="OnProfileDelete"/>
-                            </WrapPanel>
-                        </StackPanel>
-                        <ui:Card Padding="6">
-                            <local:MonitorLayoutView x:Name="LayoutView" Height="200"
-                                SelectionChanged="OnLayoutSelectionChanged"/>
-                        </ui:Card>
-
-                        <!-- 其他桌面类型：概念上与分身桌面并列，单独成节 -->
-                        <TextBlock TextWrapping="Wrap" Text="其他桌面" FontWeight="SemiBold" Margin="2,22,0,8"/>
-                        <ui:CardControl Icon="{ui:SymbolIcon Cube24}">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="沙盒桌面" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="SandboxHint" Opacity="0.7" FontSize="12"
-                                        TextWrapping="Wrap"
-                                        Text="系统同时只允许一个分身桌面；需要更多隔离桌面时可用 Windows 沙盒。"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:Button x:Name="BtnSandbox" Content="启动沙盒桌面" Click="OnLaunchSandbox"/>
-                        </ui:CardControl>
+                    <!-- 没有独立的「首次配置」按钮：需要配置时「启动桌面」会自己弹一次授权，
+                         用户只需要知道"我要开一个分身桌面"这一件事 -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                        <ui:Button x:Name="BtnPrimary" Style="{StaticResource Pill}" MinWidth="150" FontWeight="SemiBold"
+                            Appearance="Primary" Icon="{local:Glyph playsolid}" Content="启动桌面" Click="OnPrimary"/>
+                        <ui:Button x:Name="BtnClose" Style="{StaticResource Pill}" Margin="10,0,0,0"
+                            Content="关闭桌面" Click="OnCloseDesktop"/>
+                        <ui:Button Style="{StaticResource Pill}" Margin="10,0,0,0"
+                            Icon="{local:Glyph hash}" Content="识别屏幕" Click="OnIdentify"/>
                     </StackPanel>
 
-                    <!-- ============================ 画面 ============================ -->
-                    <StackPanel x:Name="PageDisplay" Visibility="Collapsed">
-                        <TextBlock TextWrapping="Wrap" Text="画面" FontSize="19" FontWeight="SemiBold" Margin="0,4,0,2"/>
-                        <TextBlock TextWrapping="Wrap" Text="显示位置与画面质量" Opacity="0.7" Margin="0,0,0,4"/>
-                        <TextBlock x:Name="DisplayScopeHint" FontSize="12" Opacity="0.62"
-                            TextWrapping="Wrap" Margin="0,0,0,14"
-                            Text="以下设置随方案保存。"/>
-
-                        <!-- 目标显示器：和「桌面」页布局图是同一个设置的两个编辑器，
-                        放在这里是因为下面的分辨率、缩放候选项全都由它决定 -->
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
-                                    <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="目标显示器" FontWeight="SemiBold"/>
-                                        <TextBlock x:Name="MonitorHint" Opacity="0.7" FontSize="12"
-                                            TextWrapping="Wrap"
-                                            Text="分辨率和缩放选项取自此屏幕。"/>
-                                    </StackPanel>
-                                </StackPanel>
-                                <WrapPanel>
-                                    <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="目标显示器" x:Name="CbMonitor" Width="250" MaxDropDownHeight="320"
-                                        SelectionChanged="OnMonitorPicked"/>
-                                    <ui:Button x:Name="BtnRenameMonitor" Margin="8,0,0,0"
-                                        Content="重命名" Click="OnRenameMonitor"
-                                        Icon="{ui:SymbolIcon Rename24}"
-                                        ToolTip="给这块屏起个名字"/>
-                                    <ui:Button Margin="8,0,0,0" Content="识别屏幕" Click="OnIdentify"
-                                        Icon="{ui:SymbolIcon NumberSymbolSquare24}"
-                                        ToolTip="在每块显示器上显示编号"/>
-                                </WrapPanel>
+                    <Border x:Name="MetricsPanel" Style="{StaticResource Group}" Margin="0,20,0,0" Padding="0,12,0,12" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" HorizontalAlignment="Center" Margin="6,0,6,0">
+                                <TextBlock x:Name="MetricUptime" Text="—" FontSize="19" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                    FontFamily="{StaticResource PdNumeric}"/>
+                                <TextBlock Text="运行时长" FontSize="12" Margin="0,2,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource PdTextMuted}"/>
                             </StackPanel>
-                        </ui:Card>
+                            <StackPanel Grid.Column="1" HorizontalAlignment="Center" Margin="6,0,6,0">
+                                <TextBlock x:Name="MetricResolution" Text="—" FontSize="19" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                    FontFamily="{StaticResource PdNumeric}"/>
+                                <TextBlock Text="分辨率" FontSize="12" Margin="0,2,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource PdTextMuted}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" HorizontalAlignment="Center" Margin="6,0,6,0">
+                                <TextBlock x:Name="MetricMonitor" Text="—" FontSize="19" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                    FontFamily="{StaticResource PdNumeric}"/>
+                                <TextBlock Text="显示位置" FontSize="12" Margin="0,2,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource PdTextMuted}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="3" HorizontalAlignment="Center" Margin="6,0,6,0">
+                                <TextBlock x:Name="MetricSession" Text="—" FontSize="19" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                    FontFamily="{StaticResource PdNumeric}"/>
+                                <TextBlock Text="会话 ID" FontSize="12" Margin="0,2,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource PdTextMuted}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
 
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                    <Border Style="{StaticResource Group}" Margin="0,20,0,0">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="gear" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="窗口模式" FontWeight="SemiBold"/>
-                                        <TextBlock Text="收起后可修改，重新接入生效"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="方案" Style="{StaticResource RowTitle}"/>
                                     </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <ComboBox AutomationProperties.Name="方案" x:Name="CbProfile" Width="190" VerticalAlignment="Center"
+                                        SelectionChanged="OnProfileSwitched"/>
+                                    <ui:Button AutomationProperties.Name="另存为新方案" x:Name="BtnProfileAdd" Margin="6,0,0,0" Padding="8"
+                                        Appearance="Transparent" BorderThickness="0" Icon="{local:Glyph plus}" ToolTip="另存为新方案" Click="OnProfileAdd"/>
+                                    <ui:Button AutomationProperties.Name="重命名方案" Padding="8" Appearance="Transparent" BorderThickness="0"
+                                        Icon="{local:Glyph pencil}" ToolTip="重命名方案" Click="OnProfileRename"/>
+                                    <ui:Button AutomationProperties.Name="删除当前方案" x:Name="BtnProfileDel" Padding="8" Appearance="Transparent" BorderThickness="0"
+                                        Icon="{local:Glyph trash}" ToolTip="删除当前方案" Click="OnProfileDelete"/>
                                 </StackPanel>
-                                <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="窗口模式" x:Name="CbWindowMode" Width="220" SelectionChanged="OnProfileChanged">
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="eye" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="仅查看" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="ViewOnlyQuickHint" Text="不接收你的键鼠操作；程序注入不受影响" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="仅查看" x:Name="SwViewOnlyQuick" Checked="OnViewOnly" Unchecked="OnViewOnly"/>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 另一种桌面类型：概念上与分身桌面并列，单独成组 -->
+                    <Border Style="{StaticResource Group}" Margin="0,14,0,0">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="cube" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="沙盒桌面" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="SandboxHint" Text="临时隔离环境，关闭后内容会丢失。" Style="{StaticResource RowHint}"/>
+                                        <StackPanel x:Name="SandboxProgressPanel" Margin="0,8,0,0" Visibility="Collapsed">
+                                            <ProgressBar x:Name="SandboxProgressBar" Height="4" Maximum="100"
+                                                AutomationProperties.Name="沙盒处理进度"/>
+                                            <TextBlock x:Name="SandboxProgressText" Style="{StaticResource RowHint}" Margin="0,6,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:Button x:Name="BtnSandbox" Content="启动沙盒桌面" Click="OnLaunchSandbox"/>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ============================ 画面 ============================ -->
+                <StackPanel x:Name="PageDisplay" Visibility="Collapsed">
+                    <TextBlock Text="画面" Style="{StaticResource PageTitle}"/>
+                    <TextBlock x:Name="DisplayScopeHint" Style="{StaticResource RowHint}" Margin="0,4,0,18"/>
+
+                    <!-- 目标显示器：和「桌面」页布局图是同一个设置的两个编辑器，
+                         放在这里是因为下面的分辨率、缩放候选项全都由它决定 -->
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="desktop" Style="{StaticResource SettingStack}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="目标显示器" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="MonitorHint" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <WrapPanel>
+                                    <ComboBox AutomationProperties.Name="目标显示器" x:Name="CbMonitor" Width="300" MaxDropDownHeight="320"
+                                        SelectionChanged="OnMonitorPicked"/>
+                                    <ui:Button x:Name="BtnRenameMonitor" Margin="8,0,0,0" Content="重命名" Click="OnRenameMonitor"
+                                        Icon="{local:Glyph pencil}"/>
+                                    <ui:Button Margin="8,0,0,0" Content="识别屏幕" Click="OnIdentify"
+                                        Icon="{local:Glyph hash}"/>
+                                </WrapPanel>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="window" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="窗口模式" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="WindowModeHint" Text="收起后可修改，重新接入生效" Visibility="Collapsed" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ComboBox AutomationProperties.Name="窗口模式" x:Name="CbWindowMode" Width="220" SelectionChanged="OnProfileChanged">
                                     <ComboBoxItem Content="全屏钉在该显示器"/>
                                     <ComboBoxItem Content="可缩放窗口"/>
                                     <ComboBoxItem Content="悬浮小窗（画中画）"/>
                                 </ComboBox>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                            </HeaderedContentControl>
+                            <!-- 宽度按英文取：中文"跟随显示器（2560 × 1600）"比
+                                 "Match monitor (2560 × 1600)" 短，按中文取会把英文截掉 -->
+                            <HeaderedContentControl local:Nav.Tile="expand" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="分辨率" FontWeight="SemiBold"/>
-                                        <TextBlock x:Name="ResolutionHint"
-                                            Text="连接时即时生效；窗口模式下可跟随窗口大小"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="分辨率" Style="{StaticResource RowTitle}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <!-- 宽度按英文取：中文"跟随显示器（2560 × 1600）"比
-                                "Match monitor (2560 × 1600)" 短，按中文取会把英文截掉 -->
-                                <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="分辨率" x:Name="CbResolution" Width="275" MaxDropDownHeight="320"
-                                    SelectionChanged="OnProfileChanged"/>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                                </HeaderedContentControl.Header>
+                                <ComboBox AutomationProperties.Name="分辨率" x:Name="CbResolution" Width="275" MaxDropDownHeight="320" SelectionChanged="OnProfileChanged"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="zoom" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="缩放" FontWeight="SemiBold"/>
-                                        <TextBlock Text="收起后可修改，重新接入生效"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="缩放" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="ScaleHint" Text="收起后可修改，重新接入生效" Visibility="Collapsed" Style="{StaticResource RowHint}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="缩放" x:Name="CbScale" Width="220" SelectionChanged="OnProfileChanged">
+                                </HeaderedContentControl.Header>
+                                <ComboBox AutomationProperties.Name="缩放" x:Name="CbScale" Width="220" SelectionChanged="OnProfileChanged">
                                     <ComboBoxItem Content="自动（跟随显示器）"/>
                                     <ComboBoxItem Content="100%"/>
                                     <ComboBoxItem Content="125%"/>
@@ -338,128 +280,106 @@
                                     <ComboBoxItem Content="250%"/>
                                     <ComboBoxItem Content="300%"/>
                                 </ComboBox>
-                            </StackPanel>
-                        </ui:Card>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
 
-                        <!-- 帧率必须和上面几张按方案的卡片拉开距离。
-                        它写在 HKLM，是整机单值；和 per-profile 的下拉并排、长得一模一样，
-                        位置本身就在暗示错误的作用域 -->
-                        <TextBlock TextWrapping="Wrap" Text="全局设置" FontWeight="SemiBold" Margin="2,22,0,4"/>
-                        <TextBlock Text="对整台电脑生效，不随方案保存。"
-                            FontSize="12" Opacity="0.62" TextWrapping="Wrap" Margin="2,0,0,8"/>
+                    <!-- 帧率必须和上面几项按方案的设置拉开距离。
+                         它写在 HKLM，是整机单值；和 per-profile 的下拉并排、长得一模一样，
+                         位置本身就在暗示错误的作用域 -->
+                    <TextBlock Text="全局设置" Style="{StaticResource GroupTitle}"/>
 
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <!-- 必须有独立的「应用」按钮：这是要提权的整机改动，
+                                 挂在 SelectionChanged 上意味着用键盘划过下拉就会连弹几次
+                                 UAC、连写几次注册表 -->
+                            <HeaderedContentControl local:Nav.Tile="gauge" Style="{StaticResource SettingStack}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock TextWrapping="Wrap" Text="帧率上限" FontWeight="SemiBold"/>
-                                            <Border Margin="8,0,0,0" CornerRadius="8" Padding="7,1"
-                                                VerticalAlignment="Center"
-                                                Background="{DynamicResource SubtleFillColorTertiaryBrush}">
-                                                <TextBlock TextWrapping="Wrap" Text="全系统" FontSize="11" Opacity="0.8"/>
-                                            </Border>
-                                        </StackPanel>
-                                        <TextBlock Text="默认 30 FPS。需要管理员授权，重启电脑后生效。"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="帧率上限" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="默认 30 FPS。需要管理员授权，重启电脑后生效。" Style="{StaticResource RowHint}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <!-- 必须有独立的「应用」按钮：这是要提权的整机改动，
-                                挂在 SelectionChanged 上意味着用键盘划过下拉就会连弹几次
-                                UAC、连写几次注册表 -->
+                                </HeaderedContentControl.Header>
                                 <WrapPanel>
-                                    <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="帧率上限" x:Name="CbFps" Width="270" MaxDropDownHeight="320"
+                                    <ComboBox AutomationProperties.Name="帧率上限" x:Name="CbFps" Width="300" MaxDropDownHeight="320"
                                         SelectionChanged="OnFpsSelectionChanged"/>
                                     <ui:Button x:Name="BtnApplyFps" Margin="8,0,0,0" Content="应用"
                                         IsEnabled="False" Click="OnApplyFps"
-                                        Icon="{ui:SymbolIcon ShieldCheckmark24}"
-                                        ToolTip="需要一次管理员授权"/>
+                                        Icon="{local:Glyph shieldline}"/>
                                 </WrapPanel>
-                            </StackPanel>
-                        </ui:Card>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
 
-                    </StackPanel>
+                <!-- ============================ 输入与共享 ============================ -->
+                <StackPanel x:Name="PageInput" Visibility="Collapsed">
+                    <TextBlock Text="输入与共享" Style="{StaticResource PageTitle}" Margin="0,0,0,18"/>
 
-                    <!-- ======================= 输入与共享 ======================= -->
-                    <StackPanel x:Name="PageInput" Visibility="Collapsed">
-                        <TextBlock TextWrapping="Wrap" Text="输入与共享" FontSize="19" FontWeight="SemiBold" Margin="0,4,0,4"/>
-                        <TextBlock TextWrapping="Wrap" Text="键鼠输入与桌面共享" Opacity="0.7" Margin="0,0,0,14"/>
-
-                        <ui:CardControl Icon="{ui:SymbolIcon Eye24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="仅查看" FontWeight="SemiBold"/>
-                                    <TextBlock Text="不接收你的键鼠操作；程序注入不受影响"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="仅查看" x:Name="SwViewOnly" Checked="OnViewOnly" Unchecked="OnViewOnly"/>
-                        </ui:CardControl>
-
-                        <ui:CardControl Icon="{ui:SymbolIcon Pin24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="窗口置顶" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="窗口置顶" x:Name="SwTopMost" Checked="OnTopMost" Unchecked="OnTopMost"/>
-                        </ui:CardControl>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="eye" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="剪贴板" FontWeight="SemiBold"/>
-                                        <TextBlock x:Name="ClipHint" Opacity="0.7" FontSize="12"
-                                            TextWrapping="Wrap"
-                                            Text="默认与主桌面共享；收起后可修改"/>
+                                        <TextBlock Text="仅查看" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="不接收你的键鼠操作；程序注入不受影响" Style="{StaticResource RowHint}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="剪贴板" x:Name="CbClipboard" Width="220" SelectionChanged="OnClipboardMode">
+                                </HeaderedContentControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="仅查看" x:Name="SwViewOnly" Checked="OnViewOnly" Unchecked="OnViewOnly"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="pin" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="窗口置顶" Style="{StaticResource RowTitle}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="窗口置顶" x:Name="SwTopMost" Checked="OnTopMost" Unchecked="OnTopMost"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="clipboard" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="剪贴板" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="ClipHint" Text="收起后可修改，重新接入生效" Visibility="Collapsed" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ComboBox AutomationProperties.Name="剪贴板" x:Name="CbClipboard" Width="220" SelectionChanged="OnClipboardMode">
                                     <ComboBoxItem Content="共享（默认）"/>
                                     <ComboBoxItem Content="手动同步"/>
                                     <ComboBoxItem Content="不共享"/>
                                 </ComboBox>
+                            </HeaderedContentControl>
+                            <StackPanel x:Name="ClipManualPanel" Orientation="Horizontal" Margin="18,0,18,14" Visibility="Collapsed">
+                                <ui:Button Icon="{local:Glyph download}" Content="发送到分身桌面" Click="OnClipPush"/>
+                                <ui:Button Margin="8,0,0,0" Icon="{local:Glyph upload}" Content="从分身桌面取回" Click="OnClipPull"/>
                             </StackPanel>
-                        </ui:Card>
-
-                        <ui:Card x:Name="ClipManualPanel" Margin="0,0,0,8" Visibility="Collapsed">
-                            <StackPanel Orientation="Horizontal">
-                                <ui:Button Icon="{ui:SymbolIcon ArrowDownload24}"
-                                    Content="发送到分身桌面" Click="OnClipPush"/>
-                                <ui:Button Margin="8,0,0,0" Icon="{ui:SymbolIcon ArrowUpload24}"
-                                    Content="从分身桌面取回" Click="OnClipPull"/>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <ui:CardControl Icon="{ui:SymbolIcon Globe24}">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="浏览器隔离" FontWeight="SemiBold"/>
-                                    <TextBlock Text="为分身桌面创建独立的浏览器配置"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:Button Content="创建快捷方式…" Click="OnCreateBrowserShortcut"/>
-                        </ui:CardControl>
-
-                        <TextBlock TextWrapping="Wrap" Text="分身桌面里" FontWeight="SemiBold" Margin="2,22,0,4"/>
-                        <TextBlock x:Name="InsideScopeHint" FontSize="12" Opacity="0.62"
-                            TextWrapping="Wrap" Margin="2,0,0,8"
-                            Text="以下设置随方案保存。"/>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                            <HeaderedContentControl local:Nav.Tile="globe" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="登录后自动运行" FontWeight="SemiBold"/>
-                                        <TextBlock Text="每次登录执行一次；已登录的桌面需关闭后再启动"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="浏览器隔离" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="为分身桌面创建独立的浏览器配置" Style="{StaticResource RowHint}"/>
                                     </StackPanel>
-                                </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:Button Content="创建快捷方式…" Click="OnCreateBrowserShortcut"/>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="分身桌面里" Style="{StaticResource GroupTitle}" Margin="16,24,0,0"/>
+                    <TextBlock x:Name="InsideScopeHint" Style="{StaticResource RowHint}" Margin="16,0,0,8"/>
+
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="terminal" Style="{StaticResource SettingStack}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="登录后自动运行" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="每次登录执行一次" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
                                 <StackPanel>
-                                    <ui:TextBox AutomationProperties.Name="登录后自动运行" x:Name="TbStartupCmd" MaxLength="1000" TextWrapping="Wrap" MinHeight="64" VerticalScrollBarVisibility="Auto" AcceptsReturn="False"
-                                        TextChanged="OnStartupCmdChanged"/>
+                                    <ui:TextBox AutomationProperties.Name="登录后自动运行" x:Name="TbStartupCmd" MaxLength="1000" TextWrapping="Wrap"
+                                        MinHeight="64" VerticalScrollBarVisibility="Auto" AcceptsReturn="False" TextChanged="OnStartupCmdChanged"/>
                                     <Grid Margin="0,6,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -468,632 +388,553 @@
                                         <ui:TextBox AutomationProperties.Name="工作目录" x:Name="TbStartupDir" Grid.Column="0" MaxLength="260"
                                             TextChanged="OnStartupCmdChanged"/>
                                         <ui:Button AutomationProperties.Name="选择工作目录" Grid.Column="1" Margin="6,0,0,0" Padding="9,4"
-                                            Icon="{ui:SymbolIcon FolderOpen24}"
-                                            ToolTip="选择工作目录" Click="OnPickStartupDir"/>
+                                            Icon="{local:Glyph folderline}" ToolTip="选择工作目录" Click="OnPickStartupDir"/>
                                     </Grid>
                                 </StackPanel>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <ui:CardControl Icon="{ui:SymbolIcon Power24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="保持唤醒" FontWeight="SemiBold"/>
-                                    <TextBlock Text="阻止睡眠和分身桌面空闲锁屏；运行中约 30 秒内生效"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="保持唤醒" x:Name="SwKeepAwake" Checked="OnKeepAwake" Unchecked="OnKeepAwake"/>
-                        </ui:CardControl>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="cup" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="分身桌面的声音" FontWeight="SemiBold"/>
-                                        <TextBlock Text="下次启动或重新接入时生效"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="保持唤醒" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="阻止睡眠和空闲锁屏" Style="{StaticResource RowHint}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="分身桌面的声音" x:Name="CbDesktopAudio" Width="220"
-                                    SelectionChanged="OnDesktopAudioChanged"/>
-                            </StackPanel>
-                        </ui:Card>
+                                </HeaderedContentControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="保持唤醒" x:Name="SwKeepAwake" Checked="OnKeepAwake" Unchecked="OnKeepAwake"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="speaker" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="分身桌面的声音" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="下次启动或重新接入时生效" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ComboBox AutomationProperties.Name="分身桌面的声音" x:Name="CbDesktopAudio" Width="220" SelectionChanged="OnDesktopAudioChanged"/>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
 
-                        <ui:InfoBar x:Name="InsideBar" Margin="0,4,0,0" Visibility="Collapsed"
-                            IsOpen="True" IsClosable="False" Severity="Warning"
-                            Title="" Message=""/>
-                    </StackPanel>
+                    <ui:InfoBar x:Name="InsideBar" Margin="0,12,0,0" Visibility="Collapsed"
+                        IsOpen="True" IsClosable="False" Severity="Warning"
+                        Title="" Message=""/>
+                </StackPanel>
 
-                    <!-- ============================ 录制 ============================ -->
-                    <StackPanel x:Name="PageRecord" Visibility="Collapsed">
-                        <TextBlock TextWrapping="Wrap" Text="屏幕录制" FontSize="19" FontWeight="SemiBold" Margin="0,4,0,2"/>
-                        <TextBlock TextWrapping="Wrap" Text="录制窗口或显示器" Opacity="0.62" Margin="0,0,0,14"/>
+                <!-- ============================ 录制 ============================ -->
+                <StackPanel x:Name="PageRecord" Visibility="Collapsed">
+                    <TextBlock Text="屏幕录制" Style="{StaticResource PageTitle}" Margin="0,0,0,18"/>
 
-                        <ui:Card Margin="0,0,0,12">
-                            <Grid>
+                    <!-- 录制台：状态、计时、目标和动作放在一起，开录前后都不用滚动 -->
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel>
+                            <Grid Margin="16,16,18,16" MinHeight="48">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Border x:Name="RecIconBg" Grid.Column="0"
-                                    Width="42" Height="42" CornerRadius="21"
-                                    Background="#22808080" VerticalAlignment="Center">
-                                    <ui:SymbolIcon x:Name="RecIcon" Symbol="Record24" FontSize="22"
-                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
-                                    <TextBlock x:Name="RecTitle" FontSize="17" FontWeight="SemiBold"
-                                        TextWrapping="Wrap" Text="未在录制"/>
-                                    <TextBlock x:Name="RecDetail" Margin="0,3,0,0" Opacity="0.75"
-                                        TextWrapping="Wrap" Text="选择目标后点「开始录制」。"/>
+                                <local:TileIcon x:Name="RecIcon" Kind="record" Width="46" Height="46" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Margin="14,0,16,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="RecTitle" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" Text="未在录制"/>
+                                    <TextBlock x:Name="RecDetail" Style="{StaticResource RowHint}" Visibility="Collapsed"/>
                                 </StackPanel>
-                                <TextBlock TextWrapping="Wrap" x:Name="RecElapsed" Grid.Column="2"
-                                    VerticalAlignment="Center" FontSize="26"
-                                    FontWeight="SemiBold" Text=""/>
+                                <TextBlock x:Name="RecElapsed" Grid.Column="2" VerticalAlignment="Center" FontSize="40"
+                                    FontFamily="{StaticResource PdNumeric}" Text=""/>
                             </Grid>
-                        </ui:Card>
 
-                        <!-- 主操作提到设置项之前：这是本页最高频的动作，不该要滚动 -->
-                        <Grid Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <ui:Button x:Name="BtnRecStart" Grid.Column="0" Height="44"
-                                HorizontalAlignment="Stretch" Appearance="Primary"
-                                Icon="{ui:SymbolIcon Record24}" Content="开始录制"
-                                Click="OnStartRecording"/>
-                            <ui:Button x:Name="BtnRecStop" Grid.Column="2" Height="44"
-                                HorizontalAlignment="Stretch" IsEnabled="False"
-                                Icon="{ui:SymbolIcon Stop24}" Content="停止录制"
-                                Click="OnStopRecording"/>
-                        </Grid>
-                        <Grid Margin="0,0,0,18">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <ui:Button x:Name="BtnRecPause" Grid.Column="0" Height="38"
-                                HorizontalAlignment="Stretch" IsEnabled="False"
-                                Icon="{ui:SymbolIcon Pause24}" Content="暂停"
-                                Click="OnPauseRecording"/>
-                            <ui:Button x:Name="BtnScreenshot" Grid.Column="2" Height="38"
-                                HorizontalAlignment="Stretch"
-                                Icon="{ui:SymbolIcon Camera24}" Content="截图"
-                                ToolTip="截取分身桌面窗口；没开分身桌面时截取方案所在的显示器"
-                                Click="OnScreenshot"/>
-                        </Grid>
-
-                        <TextBlock TextWrapping="Wrap" Text="录制设置" FontWeight="SemiBold" Margin="2,0,0,8"/>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                            <HeaderedContentControl local:Nav.Tile="target" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="录制目标" FontWeight="SemiBold"/>
+                                        <TextBlock Text="录制目标" Style="{StaticResource RowTitle}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <WrapPanel>
-                                    <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="录制目标" x:Name="CbRecTarget" Width="260" MaxDropDownHeight="300"/>
+                                </HeaderedContentControl.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <ComboBox AutomationProperties.Name="录制目标" x:Name="CbRecTarget" Width="290" MaxDropDownHeight="300"/>
                                     <ui:Button AutomationProperties.Name="刷新目标列表" Margin="6,0,0,0" Padding="9,4"
-                                        Icon="{ui:SymbolIcon ArrowSync24}"
-                                        ToolTip="刷新目标列表" Click="OnRefreshTargets"/>
-                                </WrapPanel>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
-                                    <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="音频来源" FontWeight="SemiBold"/>
-                                        <TextBlock x:Name="RecAudioHint" Opacity="0.7" FontSize="12"
-                                            TextWrapping="Wrap" Text="系统声音或麦克风"/>
-                                    </StackPanel>
+                                        Icon="{local:Glyph sync}" ToolTip="刷新目标列表" Click="OnRefreshTargets"/>
                                 </StackPanel>
-                                <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="音频来源" x:Name="CbRecAudio" Width="220" SelectionChanged="OnRecOptionChanged">
+                            </HeaderedContentControl>
+
+                            <!-- 用换行排列：最小窗口加英文时四个按钮放不进一行 -->
+                        <WrapPanel Margin="16,8,8,8">
+                                <ui:Button x:Name="BtnRecStart" Style="{StaticResource Pill}" Margin="0,0,8,8" MinWidth="150" FontWeight="SemiBold"
+                                    Appearance="Primary" Icon="{local:Glyph recordline}" Content="开始录制" Click="OnStartRecording"/>
+                                <ui:Button x:Name="BtnRecPause" Style="{StaticResource Pill}" Margin="0,0,8,8" IsEnabled="False"
+                                    Icon="{local:Glyph pausebars}" Content="暂停" Click="OnPauseRecording"/>
+                                <ui:Button x:Name="BtnRecStop" Style="{StaticResource Pill}" Margin="0,0,8,8" IsEnabled="False"
+                                    Icon="{local:Glyph stop}" Content="停止录制" Click="OnStopRecording"/>
+                                <ui:Button x:Name="BtnScreenshot" Style="{StaticResource Pill}" Margin="0,0,8,8"
+                                    Icon="{local:Glyph cameraline}" Content="截图"
+                                    ToolTip="截取分身桌面窗口；没开分身桌面时截取方案所在的显示器" Click="OnScreenshot"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <ui:InfoBar x:Name="RecBar" Margin="0,12,0,0" IsOpen="True"
+                        Severity="Informational" IsClosable="False"
+                        Title="按窗口录制才能拍到分身桌面"
+                        Message=""/>
+                    <StackPanel x:Name="RecFileActions" Orientation="Horizontal"
+                        Margin="0,8,0,0" Visibility="Collapsed">
+                        <ui:Button Icon="{local:Glyph docline}"
+                            Content="打开文件" Click="OnOpenLastOutput"/>
+                        <ui:Button Margin="8,0,0,0" Icon="{local:Glyph folderline}"
+                            Content="打开所在文件夹" Click="OnRevealLastOutput"/>
+                    </StackPanel>
+
+                    <TextBlock Text="录制设置" Style="{StaticResource GroupTitle}"/>
+
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="mic" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="音频来源" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="系统声音包含本机全部播放；麦克风需允许桌面应用访问。" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ComboBox AutomationProperties.Name="音频来源" x:Name="CbRecAudio" Width="240" SelectionChanged="OnRecOptionChanged">
                                     <ComboBoxItem Content="不录音频"/>
                                     <ComboBoxItem Content="系统声音"/>
                                     <ComboBoxItem Content="麦克风"/>
                                     <ComboBoxItem Content="系统声音 + 麦克风"/>
                                 </ComboBox>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="film" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="画质" FontWeight="SemiBold"/>
-                                        <TextBlock Text="画质越高，文件越大；1–5 FPS 适合延时录制"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="画质" Style="{StaticResource RowTitle}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <WrapPanel>
-                                    <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="录制帧率" x:Name="CbRecFps" Width="170" SelectionChanged="OnRecOptionChanged"/>
-                                    <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="录制码率" x:Name="CbRecBitrate" Width="140" Margin="8,0,0,0"
+                                </HeaderedContentControl.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <ComboBox AutomationProperties.Name="录制帧率" x:Name="CbRecFps" Width="170" SelectionChanged="OnRecOptionChanged"/>
+                                    <ComboBox AutomationProperties.Name="录制码率" x:Name="CbRecBitrate" Width="130" Margin="8,0,0,0"
                                         SelectionChanged="OnRecOptionChanged">
                                         <ComboBoxItem Content="8 Mbps"/>
                                         <ComboBoxItem Content="12 Mbps"/>
                                         <ComboBoxItem Content="20 Mbps"/>
                                         <ComboBoxItem Content="40 Mbps"/>
                                     </ComboBox>
-                                </WrapPanel>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <ui:CardControl Icon="{ui:SymbolIcon Cursor24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="录制鼠标指针" FontWeight="SemiBold"/>
-                                    <TextBlock TextWrapping="Wrap" Text="关闭后画面中不出现鼠标" Opacity="0.7" FontSize="12"/>
                                 </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="录制鼠标指针" x:Name="SwRecCursor" Checked="OnRecOptionChanged2"
-                                Unchecked="OnRecOptionChanged2"/>
-                        </ui:CardControl>
-
-                        <ui:CardControl Icon="{ui:SymbolIcon PlugConnected24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="随分身桌面自动录制" FontWeight="SemiBold"/>
-                                    <TextBlock Text="登录完成后开始录制，收起或关闭时停止"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="随分身桌面自动录制" x:Name="SwRecAuto" Checked="OnRecOptionChanged2"
-                                Unchecked="OnRecOptionChanged2"/>
-                        </ui:CardControl>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="cursor" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="自动分段" FontWeight="SemiBold"/>
-                                        <TextBlock Text="按有效录制时长分段；意外退出可能损失最后一段"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="录制鼠标指针" Style="{StaticResource RowTitle}"/>
                                     </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="录制鼠标指针" x:Name="SwRecCursor" Checked="OnRecOptionChanged2" Unchecked="OnRecOptionChanged2"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="loop" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="随分身桌面自动录制" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="收起或关闭时停止" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="随分身桌面自动录制" x:Name="SwRecAuto" Checked="OnRecOptionChanged2" Unchecked="OnRecOptionChanged2"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="scissors" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="自动分段" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="意外退出可能损失最后一段" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ComboBox AutomationProperties.Name="自动分段" x:Name="CbRecSegment" Width="170" SelectionChanged="OnRecOptionChanged"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="folder" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="保存位置" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="RecFolder" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Content="更改…" Click="OnPickRecFolder"/>
+                                    <ui:Button AutomationProperties.Name="打开文件夹" Margin="6,0,0,0" Padding="9,4"
+                                        Icon="{local:Glyph folderline}" ToolTip="打开文件夹" Click="OnOpenRecFolder"/>
                                 </StackPanel>
-                                <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="自动分段" x:Name="CbRecSegment" Width="170" SelectionChanged="OnRecOptionChanged"/>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <ui:CardControl Icon="{ui:SymbolIcon FolderOpen24}">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="保存位置" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="RecFolder" Opacity="0.7" FontSize="12"
-                                        TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:Button Content="更改…" Click="OnPickRecFolder"/>
-                                <ui:Button AutomationProperties.Name="打开文件夹" Margin="6,0,0,0" Padding="9,4"
-                                    Icon="{ui:SymbolIcon FolderOpen24}"
-                                    ToolTip="打开文件夹" Click="OnOpenRecFolder"/>
-                            </StackPanel>
-                        </ui:CardControl>
-
-                        <ui:InfoBar x:Name="RecBar" Margin="0,12,0,0" IsOpen="True"
-                            Severity="Informational" IsClosable="False"
-                            Title="按窗口录制才能拍到分身桌面"
-                            Message="窗口被遮挡也不影响录制内容。"/>
-                        <StackPanel x:Name="RecFileActions" Orientation="Horizontal"
-                            Margin="0,8,0,0" Visibility="Collapsed">
-                            <ui:Button Icon="{ui:SymbolIcon DocumentText24}"
-                                Content="打开文件" Click="OnOpenLastOutput"/>
-                            <ui:Button Margin="8,0,0,0" Icon="{ui:SymbolIcon FolderOpen24}"
-                                Content="打开所在文件夹" Click="OnRevealLastOutput"/>
+                            </HeaderedContentControl>
                         </StackPanel>
-                    </StackPanel>
+                    </Border>
+                </StackPanel>
 
-                    <!-- ============================ 热键 ============================ -->
-                    <StackPanel x:Name="PageHotkeys" Visibility="Collapsed">
-                        <TextBlock TextWrapping="Wrap" Text="全局热键" FontSize="19" FontWeight="SemiBold" Margin="0,4,0,4"/>
-                        <TextBlock TextWrapping="Wrap" Text="在任何程序中均可使用" Opacity="0.7" Margin="0,0,0,14"/>
+                <!-- ============================ 热键 ============================ -->
+                <StackPanel x:Name="PageHotkeys" Visibility="Collapsed">
+                    <TextBlock Text="全局热键" Style="{StaticResource PageTitle}" Margin="0,0,0,18"/>
 
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                    <ui:InfoBar x:Name="HotkeyBar" IsOpen="True"
+                        Severity="Informational" IsClosable="False"
+                        Title="点击输入框后直接按组合键"
+                        Message="需搭配 Ctrl / Alt / Shift / Win；Backspace 清除。"/>
+
+                    <TextBlock Text="分身桌面" Style="{StaticResource GroupTitle}"/>
+
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="desktop" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="显示 / 收起分身桌面" FontWeight="SemiBold"/>
+                                        <TextBlock Text="显示 / 收起分身桌面" Style="{StaticResource RowTitle}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <local:HotkeyBox HorizontalAlignment="Left" AutomationProperties.Name="显示 / 收起分身桌面" x:Name="HkToggle" Width="260" TextWrapping="Wrap"
+                                </HeaderedContentControl.Header>
+                                <local:HotkeyBox AutomationProperties.Name="显示 / 收起分身桌面" x:Name="HkToggle" Width="230" TextWrapping="Wrap"
                                     BindingChanged="OnHotkeyChanged"/>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="tray" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="切换「仅查看」" FontWeight="SemiBold"/>
+                                        <TextBlock Text="收起分身桌面" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="里面的程序继续运行" Style="{StaticResource RowHint}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <local:HotkeyBox HorizontalAlignment="Left" AutomationProperties.Name="切换「仅查看」" x:Name="HkViewOnly" Width="260" TextWrapping="Wrap"
+                                </HeaderedContentControl.Header>
+                                <local:HotkeyBox AutomationProperties.Name="收起分身桌面" x:Name="HkDetach" Width="230" TextWrapping="Wrap"
                                     BindingChanged="OnHotkeyChanged"/>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="eye" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="开始 / 停止录制" FontWeight="SemiBold"/>
-                                        <TextBlock Text="未选目标时自动录分身桌面"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="切换「仅查看」" Style="{StaticResource RowTitle}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <local:HotkeyBox HorizontalAlignment="Left" AutomationProperties.Name="开始 / 停止录制" x:Name="HkRecord" Width="260" TextWrapping="Wrap"
+                                </HeaderedContentControl.Header>
+                                <local:HotkeyBox AutomationProperties.Name="切换「仅查看」" x:Name="HkViewOnly" Width="230" TextWrapping="Wrap"
                                     BindingChanged="OnHotkeyChanged"/>
-                            </StackPanel>
-                        </ui:Card>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
 
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                    <TextBlock Text="录制与截图" Style="{StaticResource GroupTitle}"/>
+
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="record" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="截图" FontWeight="SemiBold"/>
-                                        <TextBlock Text="截取分身窗口；未打开时截取目标屏幕，保存到录制目录"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="开始 / 停止录制" Style="{StaticResource RowTitle}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <local:HotkeyBox HorizontalAlignment="Left" AutomationProperties.Name="截图" x:Name="HkScreenshot" Width="260" TextWrapping="Wrap"
+                                </HeaderedContentControl.Header>
+                                <local:HotkeyBox AutomationProperties.Name="开始 / 停止录制" x:Name="HkRecord" Width="230" TextWrapping="Wrap"
                                     BindingChanged="OnHotkeyChanged"/>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="pause" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="暂停 / 继续录制" FontWeight="SemiBold"/>
-                                        <TextBlock Text="录制中才有效"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="暂停 / 继续录制" Style="{StaticResource RowTitle}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <local:HotkeyBox HorizontalAlignment="Left" AutomationProperties.Name="暂停 / 继续录制" x:Name="HkPause" Width="260" TextWrapping="Wrap"
+                                </HeaderedContentControl.Header>
+                                <local:HotkeyBox AutomationProperties.Name="暂停 / 继续录制" x:Name="HkPause" Width="230" TextWrapping="Wrap"
                                     BindingChanged="OnHotkeyChanged"/>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="camera" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="收起分身桌面" FontWeight="SemiBold"/>
-                                        <TextBlock Text="收起画面，里面的程序继续运行"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="截图" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="未打开分身桌面时截取目标屏幕" Style="{StaticResource RowHint}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <local:HotkeyBox HorizontalAlignment="Left" AutomationProperties.Name="收起分身桌面" x:Name="HkDetach" Width="260" TextWrapping="Wrap"
+                                </HeaderedContentControl.Header>
+                                <local:HotkeyBox AutomationProperties.Name="截图" x:Name="HkScreenshot" Width="230" TextWrapping="Wrap"
                                     BindingChanged="OnHotkeyChanged"/>
-                            </StackPanel>
-                        </ui:Card>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
 
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                    <TextBlock Text="剪贴板" Style="{StaticResource GroupTitle}"/>
+
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="up" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="把剪贴板发送到分身桌面" FontWeight="SemiBold"/>
-                                        <TextBlock Text="剪贴板设为「手动同步」时使用"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="把剪贴板发送到分身桌面" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="仅用于「手动同步」" Style="{StaticResource RowHint}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <local:HotkeyBox HorizontalAlignment="Left" AutomationProperties.Name="把剪贴板发送到分身桌面" x:Name="HkPushClip" Width="260" TextWrapping="Wrap"
+                                </HeaderedContentControl.Header>
+                                <local:HotkeyBox AutomationProperties.Name="把剪贴板发送到分身桌面" x:Name="HkPushClip" Width="230" TextWrapping="Wrap"
                                     BindingChanged="OnHotkeyChanged"/>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="down" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="从分身桌面取回剪贴板" FontWeight="SemiBold"/>
-                                        <TextBlock Text="剪贴板设为「手动同步」时使用"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="从分身桌面取回剪贴板" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="仅用于「手动同步」" Style="{StaticResource RowHint}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <local:HotkeyBox HorizontalAlignment="Left" AutomationProperties.Name="从分身桌面取回剪贴板" x:Name="HkPullClip" Width="260" TextWrapping="Wrap"
+                                </HeaderedContentControl.Header>
+                                <local:HotkeyBox AutomationProperties.Name="从分身桌面取回剪贴板" x:Name="HkPullClip" Width="230" TextWrapping="Wrap"
                                     BindingChanged="OnHotkeyChanged"/>
-                            </StackPanel>
-                        </ui:Card>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
 
-                        <ui:InfoBar x:Name="HotkeyBar" Margin="0,4,0,0" IsOpen="True"
-                            Severity="Informational" IsClosable="False"
-                            Title="点击输入框后直接按组合键"
-                            Message="需搭配 Ctrl / Alt / Shift / Win；Backspace 清除。注册失败时请更换组合。"/>
-                    </StackPanel>
+                <!-- ============================ 设置 ============================ -->
+                <StackPanel x:Name="PageSettings" Visibility="Collapsed">
+                    <TextBlock Text="设置" Style="{StaticResource PageTitle}" Margin="0,0,0,18"/>
 
-                    <!-- ============================ 设置 ============================ -->
-                    <StackPanel x:Name="PageSettings" Visibility="Collapsed">
-                        <TextBlock TextWrapping="Wrap" Text="设置" FontSize="19" FontWeight="SemiBold" Margin="0,4,0,2"/>
-                        <TextBlock TextWrapping="Wrap" Text="全局选项，不随方案变化" Opacity="0.62" Margin="0,0,0,14"/>
-
-                        <ui:Card Margin="0,0,0,8">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,10">
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="speech" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="语言" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Language — 切换后重启程序，分身桌面继续运行"
-                                            Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                                        <TextBlock Text="语言" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="切换后会重启程序" Style="{StaticResource RowHint}"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <ComboBox HorizontalAlignment="Left" AutomationProperties.Name="语言" x:Name="CbLanguage" Width="220" SelectionChanged="OnLanguage">
-                                    <ComboBoxItem Content="跟随系统 / Auto"/>
-                                    <ComboBoxItem Content="简体中文"/>
-                                    <ComboBoxItem Content="English"/>
+                                </HeaderedContentControl.Header>
+                                <ComboBox AutomationProperties.Name="语言" x:Name="CbLanguage" Width="224" MaxDropDownHeight="380"
+                                    SelectedValuePath="Code" TextSearch.TextPath="Name" SelectionChanged="OnLanguage">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Image Width="20" Height="15" Margin="0,0,10,0"
+                                                    RenderOptions.BitmapScalingMode="HighQuality" Source="{Binding Icon}"/>
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
                                 </ComboBox>
-                            </StackPanel>
-                        </ui:Card>
-
-                        <TextBlock TextWrapping="Wrap" Text="启动" FontWeight="SemiBold" Margin="2,14,0,8"/>
-
-                        <ui:CardControl Icon="{ui:SymbolIcon Power24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="开机自动启动" FontWeight="SemiBold"/>
-                                    <TextBlock Text="登录 Windows 后自动运行 ParaDesk" Opacity="0.7" FontSize="12"
-                                        TextWrapping="Wrap"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="tray" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="关闭主窗口时最小化到托盘" Style="{StaticResource RowTitle}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="关闭主窗口时最小化到托盘" x:Name="SwTray" Checked="OnTray" Unchecked="OnTray"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="refresh" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="软件更新" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="UpdateStatus" Visibility="Collapsed" TextWrapping="Wrap"
+                                            Style="{StaticResource RowHint}" AutomationProperties.LiveSetting="Polite"/>
+                                        <ProgressBar x:Name="UpdateProgress" Visibility="Collapsed" Height="5"
+                                            Margin="0,8,0,0" Maximum="100" AutomationProperties.Name="下载进度"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button x:Name="BtnSkipUpdate" Margin="0,0,8,0" Visibility="Collapsed"
+                                        Content="稍后" Click="OnSkipUpdate"/>
+                                    <ui:Button x:Name="BtnInstallUpdate" Appearance="Primary" Visibility="Collapsed"
+                                        Content="立即更新" Click="OnInstallUpdate"/>
+                                    <ui:Button x:Name="BtnCheckUpdate" Content="检查更新" Click="OnCheckUpdate"/>
                                 </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="开机自动启动" x:Name="SwStartup" Checked="OnStartup" Unchecked="OnStartup"/>
-                        </ui:CardControl>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
 
-                        <ui:CardControl Icon="{ui:SymbolIcon ArrowMinimize24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="启动时最小化到托盘" FontWeight="SemiBold"/>
-                                    <TextBlock Text="开机自启时仅显示托盘图标"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="启动时最小化到托盘" x:Name="SwStartMinimized" Checked="OnStartMinimized"
-                                Unchecked="OnStartMinimized"/>
-                        </ui:CardControl>
+                    <TextBlock Text="启动" Style="{StaticResource GroupTitle}"/>
 
-                        <ui:CardControl Icon="{ui:SymbolIcon Play24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="程序启动后自动开启分身桌面" FontWeight="SemiBold"/>
-                                    <TextBlock Text="环境就绪时自动启动，已有桌面则重新接入"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="程序启动后自动开启分身桌面" x:Name="SwAutoStartDesktop" Checked="OnAppBehaviorChanged"
-                                Unchecked="OnAppBehaviorChanged"/>
-                        </ui:CardControl>
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="power" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="开机自动启动" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="登录 Windows 后自动运行 ParaDesk。" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="开机自动启动" x:Name="SwStartup" Checked="OnStartup" Unchecked="OnStartup"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="window" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="启动时最小化到托盘" Style="{StaticResource RowTitle}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="启动时最小化到托盘" x:Name="SwStartMinimized" Checked="OnStartMinimized" Unchecked="OnStartMinimized"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="play" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="程序启动后自动开启分身桌面" Style="{StaticResource RowTitle}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="程序启动后自动开启分身桌面" x:Name="SwAutoStartDesktop" Checked="OnAppBehaviorChanged" Unchecked="OnAppBehaviorChanged"/>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
 
-                        <ui:CardControl Icon="{ui:SymbolIcon Globe24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="启动时检查更新" FontWeight="SemiBold"/>
-                                    <TextBlock Text="启动时访问 GitHub 查询新版本"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="启动时检查更新" x:Name="SwCheckUpdates" Checked="OnAppBehaviorChanged"
-                                Unchecked="OnAppBehaviorChanged"/>
-                        </ui:CardControl>
+                    <TextBlock Text="分身桌面" Style="{StaticResource GroupTitle}"/>
 
-                        <ui:CardControl Icon="{ui:SymbolIcon ArrowMinimize24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="关闭主窗口时最小化到托盘" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="关闭主窗口时最小化到托盘" x:Name="SwTray" Checked="OnTray" Unchecked="OnTray"/>
-                        </ui:CardControl>
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="link" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="画面意外断开时自动重新接入" Style="{StaticResource RowTitle}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="画面意外断开时自动重新接入" x:Name="SwAutoReattach" Checked="OnAppBehaviorChanged" Unchecked="OnAppBehaviorChanged"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="warning" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="关闭桌面前确认" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="关闭会注销分身桌面并结束其中所有程序" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="关闭桌面前确认" x:Name="SwConfirmClose" Checked="OnAppBehaviorChanged" Unchecked="OnAppBehaviorChanged"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="exit" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="关机时自动注销分身桌面" Style="{StaticResource RowTitle}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="关机时自动注销分身桌面" x:Name="SwLogoffOnShutdown" Checked="OnAppBehaviorChanged" Unchecked="OnAppBehaviorChanged"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="key" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="登录凭据" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="CredHint" Text="通常无需保存；登录失败时可手动设置" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:Button Content="管理…" Click="OnCredentials"/>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
 
-                        <TextBlock TextWrapping="Wrap" Text="分身桌面" FontWeight="SemiBold" Margin="2,14,0,8"/>
+                    <TextBlock Text="MCP / CLI" Style="{StaticResource GroupTitle}"/>
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="link" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="MCP" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="允许客户端控制桌面、截图和录制。"
+                                            Style="{StaticResource RowHint}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:Button Content="复制配置" Click="OnCopyIntegration" Tag="mcp"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="terminal" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="CLI" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="在 PowerShell 中查询当前状态。" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:Button Content="复制命令" Click="OnCopyIntegration" Tag="cli"/>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
 
-                        <ui:CardControl Icon="{ui:SymbolIcon PlugConnected24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="画面意外断开时自动重新接入" FontWeight="SemiBold"/>
-                                    <TextBlock Text="桌面仍在运行时，自动恢复意外断开的画面"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="画面意外断开时自动重新接入" x:Name="SwAutoReattach" Checked="OnAppBehaviorChanged"
-                                Unchecked="OnAppBehaviorChanged"/>
-                        </ui:CardControl>
+                <!-- ============================ 诊断 ============================ -->
+                <StackPanel x:Name="PageDiag" Visibility="Collapsed">
+                    <Grid Margin="0,0,0,18">
+                        <TextBlock Text="诊断" Style="{StaticResource PageTitle}"/>
+                        <ui:Button x:Name="BtnDiagRecheck" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Icon="{local:Glyph sync}" Content="重新检查" Click="OnDiagRecheck"/>
+                    </Grid>
 
-                        <ui:CardControl Icon="{ui:SymbolIcon Warning24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="关闭桌面前确认" FontWeight="SemiBold"/>
-                                    <TextBlock Text="关闭会注销分身桌面并结束其中所有程序"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="关闭桌面前确认" x:Name="SwConfirmClose" Checked="OnAppBehaviorChanged"
-                                Unchecked="OnAppBehaviorChanged"/>
-                        </ui:CardControl>
+                    <ui:InfoBar x:Name="DiagBar" Margin="0,0,0,12" IsOpen="True"
+                        Severity="Informational" IsClosable="False" Title="" Message=""/>
 
-                        <ui:CardControl Icon="{ui:SymbolIcon Power24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="关机时自动注销分身桌面" FontWeight="SemiBold"/>
-                                    <TextBlock Text="关机或重启前注销分身桌面，供程序正常退出"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:ToggleSwitch AutomationProperties.Name="关机时自动注销分身桌面" x:Name="SwLogoffOnShutdown" Checked="OnAppBehaviorChanged"
-                                Unchecked="OnAppBehaviorChanged"/>
-                        </ui:CardControl>
-
-                        <ui:CardControl Icon="{ui:SymbolIcon Key24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="登录凭据" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="CredHint" Text="通常无需保存；登录失败时可手动设置"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:Button Content="管理…" Click="OnCredentials"/>
-                        </ui:CardControl>
-
-                        <TextBlock TextWrapping="Wrap" Text="AI 工具" FontWeight="SemiBold" Margin="2,14,0,8"/>
-
-                        <ui:CardControl Icon="{ui:SymbolIcon PlugConnected24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="AI 工具集成" FontWeight="SemiBold"/>
-                                    <TextBlock Text="支持命令行通知（--notify）和状态查询（--status）"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <StackPanel>
-                                <ui:Button HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ClipboardPaste24}"
-                                    Content="复制 Claude Code 通知配置" Click="OnCopyClaudeHooks"/>
-                                <ui:Button HorizontalAlignment="Stretch" Margin="0,6,0,0"
-                                    Icon="{ui:SymbolIcon ClipboardPaste24}"
-                                    Content="复制命令行用法" Click="OnCopyCliUsage"/>
-                            </StackPanel>
-                        </ui:CardControl>
-
-                        <ui:InfoBar x:Name="AiBar" Margin="0,0,0,8" Visibility="Collapsed"
-                            IsOpen="True" IsClosable="False" Severity="Success"
-                            Title="" Message=""/>
-                    </StackPanel>
-
-                    <!-- ============================ 诊断 ============================ -->
-                    <StackPanel x:Name="PageDiag" Visibility="Collapsed">
-                        <TextBlock TextWrapping="Wrap" Text="诊断" FontSize="19" FontWeight="SemiBold" Margin="0,4,0,4"/>
-                        <TextBlock TextWrapping="Wrap" Text="出问题时先看这里" Opacity="0.7" Margin="0,0,0,14"/>
-
-                        <Grid Margin="2,0,0,8">
-                            <TextBlock TextWrapping="Wrap" Text="环境检查" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            <ui:Button x:Name="BtnDiagRecheck" HorizontalAlignment="Right"
-                                Padding="10,3" FontSize="12"
-                                Icon="{ui:SymbolIcon ArrowSync24}"
-                                Content="重新检查" Click="OnDiagRecheck"/>
-                        </Grid>
-                        <ui:Card Margin="0,0,0,10">
+                    <Border Style="{StaticResource Group}" Padding="18,14,18,6">
+                        <StackPanel>
+                            <TextBlock Text="环境检查" Style="{StaticResource RowTitle}" FontWeight="SemiBold" Margin="0,0,0,12"/>
                             <StackPanel x:Name="DiagCheckList"/>
-                        </ui:Card>
-                        <ui:InfoBar x:Name="DiagBar" Margin="0,0,0,18" IsOpen="True"
-                            Severity="Informational" IsClosable="False" Title="" Message=""/>
+                        </StackPanel>
+                    </Border>
 
-                        <TextBlock TextWrapping="Wrap" Text="日志与反馈" FontWeight="SemiBold" Margin="2,0,0,8"/>
-                        <ui:CardControl Icon="{ui:SymbolIcon DocumentText24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="运行日志" FontWeight="SemiBold"/>
+                    <TextBlock Text="日志与反馈" Style="{StaticResource GroupTitle}"/>
+
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <HeaderedContentControl local:Nav.Tile="doc" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="运行日志" Style="{StaticResource RowTitle}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Content="查看日志" Click="OnViewLogs"/>
+                                    <ui:Button AutomationProperties.Name="打开日志文件夹" Margin="6,0,0,0" Padding="9,4"
+                                        Icon="{local:Glyph folderline}" ToolTip="打开日志文件夹" Click="OnOpenLogs"/>
                                 </StackPanel>
-                            </ui:CardControl.Header>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:Button Content="查看日志" Click="OnViewLogs"/>
-                                <ui:Button AutomationProperties.Name="打开日志文件夹" Margin="6,0,0,0" Padding="9,4"
-                                    Icon="{ui:SymbolIcon FolderOpen24}"
-                                    ToolTip="打开日志文件夹" Click="OnOpenLogs"/>
-                            </StackPanel>
-                        </ui:CardControl>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="box" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="导出诊断包" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="将日志与环境信息导出到桌面，不包含保存的凭据" Style="{StaticResource RowHint}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:Button x:Name="BtnDiagBundle" Content="导出诊断包" Click="OnExportDiagBundle"/>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
 
-                        <ui:CardControl Icon="{ui:SymbolIcon ArrowUpload24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="导出诊断包" FontWeight="SemiBold"/>
-                                    <TextBlock Text="将日志与环境信息导出到桌面，不包含保存的凭据"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:Button x:Name="BtnDiagBundle" Content="导出诊断包" Click="OnExportDiagBundle"/>
-                        </ui:CardControl>
+                    <ui:InfoBar x:Name="DiagActionBar" Margin="0,12,0,0" Visibility="Collapsed"
+                        IsOpen="True" IsClosable="False" Severity="Informational"
+                        Title="" Message=""/>
 
-                        <ui:InfoBar x:Name="DiagActionBar" Margin="0,0,0,8" Visibility="Collapsed"
-                            IsOpen="True" IsClosable="False" Severity="Informational"
-                            Title="" Message=""/>
+                    <TextBlock Text="系统配置" Style="{StaticResource GroupTitle}"/>
 
-                        <TextBlock TextWrapping="Wrap" Text="系统配置" FontWeight="SemiBold" Margin="2,10,0,8"/>
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Style="{StaticResource GroupRows}">
+                            <!-- 正常路径上用户碰不到这一行：「启动桌面」会自己配。
+                                 留着是给修复用的——Windows 更新或组策略可能把设置改回去 -->
+                            <HeaderedContentControl local:Nav.Tile="wrench" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="重新配置系统" Style="{StaticResource RowTitle}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:Button x:Name="BtnReconfigure" Content="重新配置" Click="OnReconfigure"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="undo" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="撤销系统配置" Style="{StaticResource RowTitle}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:Button x:Name="BtnUndoSetup" Content="撤销配置…" Click="OnUndoSetup"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl local:Nav.Tile="book" Style="{StaticResource SettingRow}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="使用引导" Style="{StaticResource RowTitle}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ui:Button Content="重新查看引导" Click="OnShowWizard"/>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
 
-                        <!-- 正常路径上用户碰不到这张卡：「启动桌面」会自己配。
-                        留着是给修复用的——Windows 更新或组策略可能把设置改回去 -->
-                        <ui:CardControl Icon="{ui:SymbolIcon ShieldCheckmark24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="重新配置系统" FontWeight="SemiBold"/>
-                                    <TextBlock Text="仅在系统设置被更改后需要手动修复"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:Button x:Name="BtnReconfigure" Content="重新配置" Click="OnReconfigure"/>
-                        </ui:CardControl>
+                <!-- ============================ 关于 ============================ -->
+                <StackPanel x:Name="PageAbout" Visibility="Collapsed">
+                                                <Image Source="pack://application:,,,/ParaDesk;component/Assets/icon.png" Width="116" Margin="0,6,0,0"
+                        RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock x:Name="AboutTitle" Margin="0,14,0,0" FontSize="25" FontWeight="Bold" TextAlignment="Center"
+                        TextWrapping="Wrap" Text="ParaDesk 分身桌面"/>
+                    <TextBlock x:Name="AboutVersion" Margin="0,3,0,22" TextAlignment="Center" TextWrapping="Wrap"
+                        Foreground="{DynamicResource PdTextMuted}"/>
 
-                        <ui:CardControl Icon="{ui:SymbolIcon Delete24}" Margin="0,0,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="撤销系统配置" FontWeight="SemiBold"/>
-                                    <TextBlock Text="撤销 ParaDesk 修改的系统设置"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:Button x:Name="BtnUndoSetup" Content="撤销配置…" Click="OnUndoSetup"/>
-                        </ui:CardControl>
-
-                        <ui:CardControl Icon="{ui:SymbolIcon BookQuestionMark24}">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="使用引导" FontWeight="SemiBold"/>
-                                    <TextBlock TextWrapping="Wrap" Text="查看首次使用引导" Opacity="0.7" FontSize="12"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <ui:Button Content="重新查看引导" Click="OnShowWizard"/>
-                        </ui:CardControl>
-                    </StackPanel>
-
-                    <!-- ============================ 关于 ============================ -->
-                    <StackPanel x:Name="PageAbout" Visibility="Collapsed">
-                        <TextBlock TextWrapping="Wrap" Text="关于" FontSize="19" FontWeight="SemiBold" Margin="0,4,0,14"/>
-                        <ui:Card>
-                            <StackPanel>
-                                <TextBlock TextWrapping="Wrap" x:Name="AboutTitle" FontSize="17" FontWeight="SemiBold"
-                                    Text="ParaDesk 分身桌面"/>
-                                <TextBlock TextWrapping="Wrap" x:Name="AboutVersion" Opacity="0.75" Margin="0,4,0,12"/>
-                                <TextBlock TextWrapping="Wrap" Opacity="0.85"
-                                    Text="第二个 Windows 桌面，键鼠独立，共用当前账户和文件，不提供安全隔离。"/>
-                                <TextBlock TextWrapping="Wrap" Text="程序位置" Margin="0,14,0,4" FontWeight="SemiBold"/>
-                                <TextBox AutomationProperties.Name="程序位置" x:Name="AboutExePath" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent"/>
-                                <TextBlock TextWrapping="Wrap" Text="数据目录" Margin="0,10,0,4" FontWeight="SemiBold"/>
-                                <TextBox AutomationProperties.Name="数据目录" x:Name="AboutDataPath" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent"/>
-                                <WrapPanel Margin="0,10,0,0">
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel>
+                            <StackPanel Margin="18,16,18,18">
+                                <TextBlock Style="{StaticResource RowTitle}"
+                                    Text="启动第二个独立Windows桌面，共享当前账户与文件。"/>
+                                <TextBlock Text="程序位置" Style="{StaticResource RowHint}" Margin="0,16,0,2"/>
+                                <TextBox AutomationProperties.Name="程序位置" Style="{x:Null}" x:Name="AboutExePath" IsReadOnly="True" TextWrapping="Wrap"
+                                    BorderThickness="0" Padding="0" Background="Transparent" Foreground="{DynamicResource PdText}"/>
+                                <TextBlock Text="数据目录" Style="{StaticResource RowHint}" Margin="0,12,0,2"/>
+                                <TextBox AutomationProperties.Name="数据目录" Style="{x:Null}" x:Name="AboutDataPath" IsReadOnly="True" TextWrapping="Wrap"
+                                    BorderThickness="0" Padding="0" Background="Transparent" Foreground="{DynamicResource PdText}"/>
+                                <TextBlock x:Name="AboutEnv" Style="{StaticResource RowHint}" Margin="0,14,0,0"/>
+                                <WrapPanel Margin="0,16,0,0">
                                     <ui:Button Content="复制诊断摘要" Click="OnCopyDiagnostics"/>
                                     <ui:Button Margin="8,0,0,0" Content="打开数据目录" Click="OnOpenDataDirectory"/>
                                 </WrapPanel>
-                                <TextBlock x:Name="AboutEnv" Margin="0,14,0,0" Opacity="0.7" FontSize="12"
-                                    TextWrapping="Wrap"/>
                             </StackPanel>
-                        </ui:Card>
-
-                        <ui:CardControl Icon="{ui:SymbolIcon ArrowSync24}" Margin="0,12,0,8">
-                            <ui:CardControl.Header>
-                                <StackPanel>
-                                    <TextBlock TextWrapping="Wrap" Text="检查更新" FontWeight="SemiBold"/>
-                                    <TextBlock Text="访问 GitHub 查询是否有新版本"
-                                        Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </ui:CardControl.Header>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:Button x:Name="BtnOpenDownload" Margin="0,0,8,0" Visibility="Collapsed"
-                                    Appearance="Primary" Icon="{ui:SymbolIcon ArrowDownload24}"
-                                    Content="打开下载页" Click="OnOpenDownload"/>
-                                <ui:Button x:Name="BtnCheckUpdate" Content="检查更新" Click="OnCheckUpdate"/>
-                            </StackPanel>
-                        </ui:CardControl>
-
-                        <ui:InfoBar x:Name="UpdateBar" Visibility="Collapsed"
-                            IsOpen="True" IsClosable="False" Severity="Informational"
-                            Title="" Message=""/>
-                    </StackPanel>
+                        </StackPanel>
+                    </Border>
 
                 </StackPanel>
-            </ScrollViewer>
-        </Grid>
+
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </ui:FluentWindow>

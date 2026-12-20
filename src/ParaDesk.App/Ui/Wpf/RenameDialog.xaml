@@ -8,36 +8,35 @@
     Width="460" Height="270"
     ResizeMode="NoResize"
     WindowStartupLocation="CenterScreen"
-    WindowBackdropType="Mica"
+    WindowBackdropType="None"
     ExtendsContentIntoTitleBar="True"
     WindowCornerPreference="Round"
+    FontFamily="{StaticResource PdFont}"
+    Foreground="{DynamicResource PdText}"
     Icon="pack://application:,,,/paradesk.ico">
 
-    <Grid>
+    <Grid Background="{DynamicResource PdBackdrop}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <ui:TitleBar x:Name="DialogTitle" Grid.Row="0" Title="重命名显示器" ShowMaximize="False" ShowMinimize="False">
-            <ui:TitleBar.Icon>
-                <ui:SymbolIcon Symbol="Rename24"/>
-            </ui:TitleBar.Icon>
-        </ui:TitleBar>
+        <ui:TitleBar x:Name="DialogTitle" Grid.Row="0" Title="重命名显示器" ShowMaximize="False" ShowMinimize="False"/>
 
         <StackPanel Grid.Row="1" Margin="24,8,24,0">
-            <TextBlock x:Name="TbSubject" Opacity="0.75" TextWrapping="Wrap"/>
+            <TextBlock x:Name="TbSubject" Foreground="{DynamicResource PdTextMuted}" TextWrapping="Wrap"/>
             <ui:TextBox AutomationProperties.Name="名称" x:Name="TbName" Margin="0,14,0,0"
-                        PlaceholderText="例如：左侧竖屏、AI 工作屏"/>
-            <TextBlock x:Name="NameHint" Margin="0,10,0,0" FontSize="12" Opacity="0.62" TextWrapping="Wrap"
-                       Text="留空恢复默认名称；按显示器接口保存。"/>
+                        PlaceholderText="例如：左侧竖屏"/>
+            <TextBlock x:Name="NameHint" Margin="0,10,0,0" FontSize="12" Foreground="{DynamicResource PdTextMuted}" TextWrapping="Wrap"
+                       Text="留空恢复默认名称。"/>
         </StackPanel>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right"
-                    Margin="24,16,24,20">
+        <Border Grid.Row="2" Padding="24,14,24,14" Background="{DynamicResource PdRail}" BorderBrush="{DynamicResource PdLine}" BorderThickness="0,1,0,0">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <ui:Button Content="取消" MinWidth="88" Margin="0,0,8,0" Click="OnCancel" IsCancel="True"/>
             <ui:Button Content="确定" MinWidth="88" Appearance="Primary" Click="OnOk" IsDefault="True"/>
         </StackPanel>
+        </Border>
     </Grid>
 </ui:FluentWindow>

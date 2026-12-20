@@ -18,7 +18,7 @@ $paraDeskExe = (Resolve-Path '.\ParaDesk.exe').Path
 & $paraDeskExe --status --json | Out-String
 ```
 
-Pipe or capture output in PowerShell so the GUI executable completes before inspecting its result. Follow the installed version's `--help`; the commands below describe ParaDesk 1.2.1. Use `desktopState`, `attached`, `childSessionExists`, and `childSessionId` from the current status instead of assuming a session ID.
+Pipe or capture output in PowerShell so the GUI executable completes before inspecting its result. Follow the installed version's `--help`; the commands below describe ParaDesk 2.0.0. Use `desktopState`, `attached`, `childSessionExists`, and `childSessionId` from the current status instead of assuming a session ID.
 
 ## Session lifecycle
 
@@ -44,7 +44,7 @@ Do not change profiles, system setup, sharing preferences, or credentials merely
 
 Recording defaults to the parallel desktop window. `--record start --target monitor` records a monitor instead; use it only when the user requests that scope. `pause`, `resume`, and `toggle` are also supported. The desktop view must be open for window recording or screenshots. Inspect `recording`, `recordingPaused`, `recordingPath`, and `recordingTarget`, then check the resulting file before reporting success. Use a new screenshot path unless overwriting is intended; an explicit existing path is overwritten and output is always PNG.
 
-`--rectest` really records a monitor and `--spike` really connects a child session. Do not treat either as a read-only diagnostic. Other exit codes are 1 for an operation failure, 3 when ParaDesk is not running, and 64 for invalid arguments.
+`--rectest` really records a monitor. Do not treat it as a read-only diagnostic. Other exit codes are 1 for an operation failure, 3 when ParaDesk is not running, and 64 for invalid arguments.
 
 ## Working inside the child session
 

@@ -112,14 +112,40 @@ namespace ParaDesk.Core
             return id != NativeMethods.NoChildSession && id != 0;
         }
 
-        /// <summary>确定性判断自身是否运行在子会话中（SM_REMOTESESSION 在部分配置下会漏报）。</summary>
+        /// <summary>
+        /// 判断自身是否运行在子会话中（SM_REMOTESESSION 在部分配置下会漏报）。
+        ///
+        /// WTSGetChildSessionId 查的是"调用者所在会话的子会话"，在子会话内部调用得到的是"没有"，
+        /// 不能只靠它。主程序在主会话里查到的编号会写进 state.json，这里拿它来对：
+        /// 要求写它的主程序还活着、而且在另一个会话里，免得重启后会话编号被复用时误判。
+        /// </summary>
         public static bool InsideChildSession()
         {
             uint mySession;
             if (!NativeMethods.ProcessIdToSessionId(NativeMethods.GetCurrentProcessId(), out mySession))
                 return false;
             uint childId = ChildSessionId();
-            return childId != NativeMethods.NoChildSession && childId != 0 && childId == mySession;
+            if (childId != NativeMethods.NoChildSession && childId != 0 && childId == mySession) return true;
+            if (mySession == NativeMethods.WTSGetActiveConsoleSessionId()) return false;   // 子会话不会是控制台会话
+
+            DesktopStateSnapshot s = StateFile.TryRead();
+            return s != null && StateMatchesChild(mySession, s, SessionOfParaDesk(s.Pid));
+        }
+
+        internal static bool StateMatchesChild(uint mySession, DesktopStateSnapshot s, int ownerSession)
+        {
+            return s.Running && s.ChildSessionExists && s.ChildSessionId == mySession
+                && ownerSession >= 0 && ownerSession != mySession;
+        }
+
+        private static int SessionOfParaDesk(int pid)
+        {
+            try
+            {
+                using (var p = System.Diagnostics.Process.GetProcessById(pid))
+                    return string.Equals(p.ProcessName, AppInfo.ProductName, StringComparison.OrdinalIgnoreCase) ? p.SessionId : -1;
+            }
+            catch { return -1; }   // 进程已经不在了
         }
 
         private static string _editionId;
@@ -249,8 +275,8 @@ namespace ParaDesk.Core
             lock (CacheSync) { _cached = null; }
         }
 
-        /// <summary>完整检查（含有副作用的通道探测）。高频路径请用 CheckCached。</summary>
-        public static EnvironmentReport Check()
+        /// <summary>只读环境信息。未创建传输通道，不能用来判定连接是否一定成功。</summary>
+        internal static EnvironmentReport Inspect()
         {
             var r = new EnvironmentReport();
             r.EditionId = EditionId();
@@ -262,10 +288,17 @@ namespace ParaDesk.Core
             r.RdpControlRegistered = RdpControlRegistered();
             r.InsideChildSession = InsideChildSession();
             r.ChildSessionId = ChildSessionId();
+            r.TransportPipe = "";
+            r.TransportStatus = r.HasExistingSession ? 0 : -1;
+            return r;
+        }
 
+        /// <summary>完整检查（含有副作用的通道探测）。高频路径请用 CheckCached。</summary>
+        public static EnvironmentReport Check()
+        {
+            var r = Inspect();
             // A live child already proves service availability; creating another
             // transport can return ERROR_ALREADY_EXISTS.
-            r.TransportPipe = "";
             if (!r.HasExistingSession && !r.Blocked && !r.NeedsSetup)
             {
                 string pipe;
@@ -273,8 +306,6 @@ namespace ParaDesk.Core
                 r.TransportPipe = pipe;
                 r.TransportProbed = true;
             }
-            else if (!r.HasExistingSession)
-                r.TransportStatus = -1;
             return r;
         }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using ParaDesk.Core;
 using ParaDesk.Recording;
@@ -35,6 +36,7 @@ namespace ParaDesk.Diagnostics
             Group("RdpDisconnectReason.Describe", TestDisconnectReason);
             Group("默认凭据账户建议", TestCredentialIdentity);
             Group("RDP 保存账户身份保留", TestRdpCredentialName);
+            Group("RDP 剪贴板接口虚表位置", TestRdpClipboardInterop);
             Group("AppSettings 方案挑选（偏好方案回切）", TestProfilePick);
             Group("EnvironmentReport 判据一致", TestEnvironmentReport);
             Group("托盘退出注销回调幂等性", TestDesktopExitCallbacks);
@@ -280,6 +282,25 @@ namespace ParaDesk.Diagnostics
             Eq("未关联 Internet 身份时保留本地账户", "MY-PC\\localuser",
                 WindowsAccountIdentity.NormalizeCurrentAlias("MY-PC\\localuser", "localuser",
                     "MY-PC\\localuser", "MY-PC", null));
+        }
+
+        /// <summary>
+        /// 虚表位置以 mstscax 类型库为准（前 3 个是 IUnknown）。
+        /// 声明错位不会编译失败，只会在运行时调到别的方法，所以在这里钉死。
+        /// </summary>
+        private static void TestRdpClipboardInterop()
+        {
+            CheckComSlot(typeof(Rdp.IMsRdpClipboard), "CanSyncLocalClipboardToRemoteSession", 3);
+            CheckComSlot(typeof(Rdp.IMsRdpClipboard), "SyncLocalClipboardToRemoteSession", 4);
+            CheckComSlot(typeof(Rdp.IMsRdpClipboard), "CanSyncRemoteClipboardToLocalSession", 5);
+            CheckComSlot(typeof(Rdp.IMsRdpClipboard), "SyncRemoteClipboardToLocalSession", 6);
+            CheckComSlot(typeof(Rdp.IMsRdpClientNonScriptable7), "get_Clipboard", 69);
+        }
+
+        private static void CheckComSlot(Type type, string method, int expected)
+        {
+            int slot = Marshal.GetComSlotForMethodInfo(type.GetMethod(method));
+            Check(type.Name + "." + method, slot == expected, "位置 " + slot + "，应为 " + expected);
         }
 
         private static void TestRdpCredentialName()

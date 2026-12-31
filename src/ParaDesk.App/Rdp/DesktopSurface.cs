@@ -964,29 +964,54 @@ namespace ParaDesk.Rdp
         /// <summary>手动模式下把主桌面的剪贴板推给分身桌面。</summary>
         public bool PushClipboardToDesktop()
         {
-            try
-            {
-                var clip = _host != null ? _host.Ocx as IMsRdpClipboard : null;
-                if (clip == null) return false;
-                clip.SendClipboardToServer();
-                Log.Info("已把剪贴板推送到分身桌面");
-                return true;
-            }
-            catch (Exception ex) { Log.Error("推送剪贴板失败", ex); return false; }
+            return SyncClipboard(true);
         }
 
         /// <summary>手动模式下把分身桌面的剪贴板取回主桌面。</summary>
         public bool PullClipboardFromDesktop()
         {
+            return SyncClipboard(false);
+        }
+
+        /// <summary>界面在失败时提示"详见日志"，所以每条失败路径都必须写明原因。</summary>
+        private bool SyncClipboard(bool push)
+        {
+            string failed = push ? "推送剪贴板失败" : "取回剪贴板失败";
             try
             {
-                var clip = _host != null ? _host.Ocx as IMsRdpClipboard : null;
-                if (clip == null) return false;
-                clip.SendClipboardToClient();
-                Log.Info("已从分身桌面取回剪贴板");
+                if (_host == null)
+                {
+                    Log.Warn(failed + "：RDP 控件尚未创建");
+                    return false;
+                }
+                var client = _host.Ocx as IMsRdpClientNonScriptable7;
+                if (client == null)
+                {
+                    Log.Warn(failed + "：RDP 控件不支持 IMsRdpClientNonScriptable7（需要 Windows 10 1803 或更高版本）");
+                    return false;
+                }
+                IMsRdpClipboard clip = client.Clipboard;
+                if (clip == null)
+                {
+                    Log.Warn(failed + "：RDP 控件没有提供剪贴板接口");
+                    return false;
+                }
+
+                bool ready = push
+                    ? clip.CanSyncLocalClipboardToRemoteSession()
+                    : clip.CanSyncRemoteClipboardToLocalSession();
+                if (!ready)
+                {
+                    Log.Warn(failed + "：RDP 控件报告当前无法同步（剪贴板可能为空，或剪贴板通道尚未就绪），画面状态 " + _state);
+                    return false;
+                }
+
+                if (push) clip.SyncLocalClipboardToRemoteSession();
+                else clip.SyncRemoteClipboardToLocalSession();
+                Log.Info(push ? "已把剪贴板推送到分身桌面" : "已从分身桌面取回剪贴板");
                 return true;
             }
-            catch (Exception ex) { Log.Error("取回剪贴板失败", ex); return false; }
+            catch (Exception ex) { Log.Error(failed, ex); return false; }
         }
 
         public void SetViewOnly(bool on)

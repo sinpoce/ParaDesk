@@ -1208,6 +1208,19 @@ namespace ParaDesk.Ui
             if (foreign) own.AlwaysOnTop = keep;
         }
 
+        /// <summary>
+        /// 现在能不能手动同步剪贴板。以正在运行的桌面为准，不看界面上选中的方案：
+        /// 剪贴板模式只在连接时下发给 RDP 控件，运行中切换方案不会改变它。
+        /// </summary>
+        public bool ManualClipboardActive
+        {
+            get
+            {
+                return DesktopAttached && _surfaceProfile != null
+                    && _surfaceProfile.Clipboard == ClipboardMode.Manual;
+            }
+        }
+
         /// <summary>手动剪贴板模式：把主桌面的剪贴板推给分身桌面。</summary>
         public bool PushClipboard()
         {
@@ -1645,8 +1658,7 @@ namespace ParaDesk.Ui
                 _tray.Notify(AppInfo.ProductName, L.T("分身桌面画面没有打开，无法同步剪贴板。"), ToolTipIcon.Info);
                 return;
             }
-            var mode = _surfaceProfile != null ? _surfaceProfile.Clipboard : _settings.GetActiveProfile().Clipboard;
-            if (mode != ClipboardMode.Manual)
+            if (!ManualClipboardActive)
             {
                 _tray.Notify(AppInfo.ProductName,
                     L.T("推送/取回剪贴板只在「手动同步」剪贴板模式下可用，可在「输入与共享」页切换。"), ToolTipIcon.Info);

@@ -223,7 +223,7 @@ namespace ParaDesk.Shell
                 SwTopMost.IsChecked = p.AlwaysOnTop;
                 CbClipboard.SelectedIndex = (int)p.Clipboard;
                 CbClipboard.IsEnabled = !attached;   // 剪贴板模式需重新连接才生效
-                ClipManualPanel.Visibility = (p.Clipboard == ClipboardMode.Manual && attached)
+                ClipManualPanel.Visibility = _app.ManualClipboardActive
                     ? Visibility.Visible : Visibility.Collapsed;
                 ClipHint.Visibility = attached ? Visibility.Visible : Visibility.Collapsed;
 

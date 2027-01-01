@@ -73,14 +73,40 @@ namespace ParaDesk.Rdp
     /// <summary>
     /// IMsRdpClipboard —— 手动剪贴板同步。
     /// 与 IMsRdpExtendedSettings 一样派生自 IUnknown（非 dual），必须 ComImport。
+    ///
+    /// 控件本身不实现它（QueryInterface 返回 E_NOINTERFACE），
+    /// 只能从 IMsRdpClientNonScriptable7.Clipboard 取得。
+    /// 四个方法一个都不能少，顺序也不能变：少声明一个，后面的调用就会落到别的方法上。
     /// </summary>
     [ComImport]
     [Guid("2E769EE8-00C7-43DC-AFD9-235D75B72A40")]
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface IMsRdpClipboard
     {
-        void SendClipboardToServer();
-        void SendClipboardToClient();
+        [return: MarshalAs(UnmanagedType.VariantBool)]
+        bool CanSyncLocalClipboardToRemoteSession();
+
+        void SyncLocalClipboardToRemoteSession();
+
+        [return: MarshalAs(UnmanagedType.VariantBool)]
+        bool CanSyncRemoteClipboardToLocalSession();
+
+        void SyncRemoteClipboardToLocalSession();
+    }
+
+    /// <summary>
+    /// IMsRdpClientNonScriptable7 —— 只用它的 Clipboard 属性（Windows 10 1803 起提供）。
+    /// 前面 66 个方法用 _VtblGap 占位：IMsTscNonScriptable 到 NonScriptable6 共 64 个，
+    /// 加上本接口排在 Clipboard 之前的 2 个。
+    /// </summary>
+    [ComImport]
+    [Guid("71B4A60A-FE21-46D8-A39B-8E32BA0C5ECC")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IMsRdpClientNonScriptable7
+    {
+        void _VtblGap1_66();
+
+        IMsRdpClipboard Clipboard { [return: MarshalAs(UnmanagedType.Interface)] get; }
     }
 
     internal enum RdpConnectionState
